@@ -1,0 +1,2526 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* Inline compact option chain adjustments */
+#inlineCallChain {
+  pointer-events: auto;
+  z-index: 150;
+  /* keep below dropdowns but above content */
+  width: 88px !important;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.06);
+}
+
+#inlineCallChainBody {
+  overflow: auto;
+  max-height: 100px;
+}
+
+/* DEFAULT THEME = DARK */
+.terminal-view {
+  --bg: #000000;
+  --bg-panel: #0e0e0e;
+  --bg-soft: #1a1a1a;
+  --border: #2c2c2c;
+  --text: #ffffff;
+  --text-muted: #c6c6c6;
+  --broker-inner: #025858;
+  --green: #0ca975;
+  --red: #d66c6c;
+  --blue: #3b82f6;
+  --radius: 10px;
+  --shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+
+  /* LIGHT THEME */
+  &.theme-light {
+    --bg: #ffffff;
+    --bg-panel: #ffffff;
+    --bg-soft: #ffffff;
+    --border: #008080;
+    --text: #0b0b0b;
+    --text-muted: #6b7280;
+    --broker-inner: #ffffff;
+    --green: #0ca975;
+    --red: #d66c6c;
+    --blue: #0b6ef5;
+    --shadow: 0 8px 18px rgba(11, 16, 20, 0.04);
+  }
+
+  /* TEAL THEME */
+  &.theme-teal {
+    --bg: #02262b;
+    --bg-panel: #01464e;
+    --bg-soft: #0b686b;
+    --border: #0f858b;
+    --text: #b9fbf8;
+    --text-muted: #a0ccce;
+    --broker-inner: #022424;
+    --green: #0db588;
+    --red: #d66c6c;
+    --blue: #089292;
+    --shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+  }
+
+  /* Base elements styled dynamically */
+  background: var(--bg);
+  color: var(--text);
+  font-family: Inter,
+  system-ui,
+  -apple-system,
+  "Segoe UI",
+  Roboto,
+  Arial;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  width: 100%;
+  max-width: 100%;
+  min-height: 100vh;
+  padding: 2px 10px 10px 10px;
+
+  /* Global override to ensure table cells never use bold font-weight */
+  td,
+  td * {
+    font-weight: 400 !important;
+  }
+
+  /* Table Theme Overrides & Legibility Font Scaling */
+  .table {
+    --bs-table-bg: transparent !important;
+    --bs-table-color: var(--text) !important;
+    --bs-table-hover-color: var(--text) !important;
+    --bs-table-hover-bg: rgba(255, 255, 255, 0.03) !important;
+    --bs-table-border-color: transparent !important;
+
+    color: var(--text) !important;
+    background-color: transparent !important;
+    font-size: 14px !important;
+
+    tr {
+      border: none !important;
+      border-bottom: none !important;
+    }
+
+    th,
+    td {
+      background-color: transparent !important;
+      color: var(--text) !important;
+      border: none !important;
+      border-bottom: none !important;
+      font-size: 14px !important;
+    }
+
+    /* Keep checkboxes and action buttons beautifully scaled to match */
+    .form-check-input {
+      width: 15px !important;
+      height: 15px !important;
+      cursor: pointer;
+    }
+
+    .btn {
+      font-size: 13.5px !important;
+      padding: 4px 10px !important;
+    }
+
+    .btn-xs {
+      font-size: 12px !important;
+      padding: 2px 6px !important;
+    }
+  }
+
+  /* In light theme, make hover slightly darker and ensure headers/cells are dark & legible */
+  &.theme-light {
+    .table {
+      --bs-table-hover-bg: rgba(0, 0, 0, 0.03) !important;
+
+      tr,
+      th,
+      thead th,
+      td {
+        color: var(--text) !important;
+        border: none !important;
+        border-bottom: none !important;
+      }
+    }
+  }
+
+  /* In teal theme, style tables explicitly for high contrast */
+  &.theme-teal {
+    .table {
+
+      tr,
+      th,
+      thead th,
+      td {
+        color: var(--text) !important;
+        border: none !important;
+        border-bottom: none !important;
+      }
+    }
+  }
+
+
+  .app {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 10px;
+    height: 35px;
+    border-bottom: 1px solid var(--border);
+    border-radius: 8px;
+    background: linear-gradient(135deg, var(--bg-panel), var(--bg-soft));
+    position: relative;
+    max-width: 4200px;
+    margin: 0 auto 0 auto;
+  }
+
+  .logo-box {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+    min-width: 180px;
+    order: 1;
+  }
+
+  .logo {
+    width: 40px;
+    height: 30px;
+    border-radius: 6px;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 400;
+  }
+
+  .logo img {
+    width: 40px;
+    height: 30px;
+  }
+
+  .title {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text);
+    text-transform: uppercase;
+  }
+
+  .type-select {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 8px;
+    background: var(--bg-soft);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    margin-left: 150px;
+  }
+
+  .type-select .types {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .type-select .types i {
+    color: var(--text);
+    font-size: 16px;
+  }
+
+  .center-info {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    padding: 2px 10px;
+    border-radius: 999px;
+    border: none;
+    font-size: 15px;
+    font-weight: 400;
+    height: 34px;
+    line-height: 1;
+    order: 2;
+  }
+
+  #themeToggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+    margin-right: 35px;
+    order: 3;
+  }
+
+  .pill {
+    padding: 5px 7px;
+    background: transparent;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+  }
+
+  .algo-touch {
+    position: relative;
+    margin-left: 0;
+    margin-right: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 6px;
+    background: transparent;
+    border-radius: 999px;
+    cursor: pointer;
+    border: none;
+    order: 4;
+  }
+
+  .algo-touch .algo-touch-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text);
+    font-size: 14px;
+  }
+
+  .algo-touch input {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+  }
+
+  .algo-touch input:hover {
+    border: 2px solid var(--blue);
+  }
+
+  /* Visual styles for toggleable algo-touch */
+  .algo-touch {
+    cursor: pointer;
+  }
+
+  .algo-touch-wrapper {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px;
+    border-radius: 8px;
+  }
+
+  /* Use a visually-hidden native input and draw a custom checkbox via the label */
+  .algo-touch-wrapper {
+    position: relative;
+    padding-left: 30px;
+    /* space for custom checkbox */
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  .algo-touch-wrapper input[type="checkbox"] {
+    /* keep input in DOM for accessibility but visually hide it */
+    position: absolute;
+    left: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    padding: 0;
+    opacity: 0;
+    z-index: 2;
+    cursor: pointer;
+  }
+
+  /* checkbox box (before) and checkmark (after) drawn on the label */
+  .algo-touch-wrapper .algo-touch-label::before {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    background: transparent;
+    box-sizing: border-box;
+    transition: background 0.12s ease, border-color 0.12s ease;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .algo-touch-wrapper .algo-touch-label::after {
+    /* checkmark character, hidden by default */
+    content: '✓';
+    position: absolute;
+    left: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 12px;
+    line-height: 1;
+    color: transparent;
+    transition: color 0.12s ease, transform 0.12s ease;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  .algo-touch .algo-touch-label {
+    cursor: pointer;
+  }
+
+  /* checked state visuals */
+  .algo-touch-wrapper input[type="checkbox"]:checked+.algo-touch-label::before {
+    background: var(--green);
+    border-color: var(--green);
+  }
+
+  .algo-touch-wrapper input[type="checkbox"]:checked+.algo-touch-label::after {
+    color: #fff;
+    transform: translateY(-50%) scale(1);
+  }
+
+  .algo-touch-wrapper input[type="checkbox"]:focus+.algo-touch-label::before {
+    box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.06);
+  }
+
+  /* visible checked state for the custom checkbox */
+  .algo-touch input[type="checkbox"]:checked {
+    background: var(--green);
+    border-color: var(--green);
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.08);
+  }
+
+  .algo-touch input[type="checkbox"]:focus {
+    outline: none;
+    box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.06);
+  }
+
+  .algo-touch .algo-touch-label {
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  /* Active state when checkbox is checked (also toggled by JS for broad support) */
+  .algo-touch.active .algo-touch-wrapper,
+  .algo-touch-wrapper input:checked+.algo-touch-label {
+    border-radius: 8px;
+    color: var(--blue);
+  }
+
+  .broker-box {
+    width: auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    margin-left: 35px;
+    margin-right: 5px;
+    margin-top: 0;
+    margin-bottom: 0;
+    order: 5;
+  }
+
+  .header-spacer {
+    width: 120px;
+  }
+
+  .broker-inner {
+    padding: 2px 10px;
+    height: 30px;
+    border: none;
+    background-color: transparent;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .broker-label {
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--text);
+  }
+
+  .broker-name {
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--text);
+  }
+
+  .top-controls {
+    margin-top: 4px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr;
+    gap: 12px;
+    align-items: start;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 95px;
+  }
+
+  .field-label {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--text);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    opacity: 1.5;
+  }
+
+  .qty-in-lot {
+    margin-right: 5px;
+    color: var(--text-muted);
+    font-size: 11px;
+    vertical-align: top;
+    display: inline-block;
+  }
+
+  .field-control {
+    background: transparent;
+    border-radius: 0;
+    border: none;
+    border-bottom: 1.5px solid var(--border);
+    padding: 2px 0px;
+    min-height: 30px;
+    display: flex;
+    align-items: center;
+    transition: border-color 0.15s ease, border-bottom-color 0.15s ease;
+    width: 100%;
+    max-width: 110px;
+
+    &:hover {
+      border-bottom-color: var(--text);
+    }
+
+    &:focus-within {
+      border-bottom-color: var(--green);
+    }
+  }
+
+  .field-control select,
+  .field-control input {
+    background-color: transparent;
+    border: none;
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+    width: 100%;
+    cursor: pointer;
+    height: 24px;
+  }
+
+  .field-control select option {
+    background-color: var(--bg-panel);
+    color: var(--text);
+  }
+
+  /* CHART CONTROLS SECTION */
+  .chart-controls-section {
+    margin: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 3px;
+    flex-wrap: wrap;
+  }
+
+  .chart-control-item {
+    display: none !important;
+    /* hide by default, show via JS if needed */
+    align-items: center;
+    gap: 5px;
+    background: var(--bg-soft);
+    padding: 2px 4px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+
+  .chart-control-label {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--text);
+  }
+
+  .chart-select {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 2px 5px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+    min-width: 100px;
+  }
+
+  .refresh-chart-btn {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 5px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 14px;
+    transition: all 0.2s ease;
+  }
+
+  .refresh-chart-btn:hover {
+    background: var(--blue);
+    color: white;
+  }
+
+  .index-ltp-section {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 0.5px;
+  }
+
+  .index-box-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 6px;
+    background: transparent;
+    border-radius: 12px;
+    width: 200%;
+  }
+
+  /* Label */
+  .index-label {
+    font-size: 10px;
+    color: var(--text);
+    text-transform: uppercase;
+  }
+
+  /* Symbol chip */
+  .chip {
+    padding: 2px 4px;
+    font-size: 15px;
+    border-radius: 6px;
+  }
+
+  /* LTP number */
+  .index-value {
+    font-size: 18px;
+    font-weight: 400;
+  }
+
+  /* ROW that holds LOW–BAR–HIGH */
+  .ltp-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    width: 350px;
+  }
+
+  /* Row immediately under chart to host actions like OPTION CHAIN */
+  .chart-action-row {
+    margin-top: 6px;
+    background: transparent;
+    max-width: 100%;
+    padding: 0 8px;
+  }
+
+  .chart-action-left {
+    display: flex;
+    align-items: center;
+  }
+
+  .optionchain-btn {
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-weight: 400;
+    cursor: pointer;
+  }
+
+  .optionchain-btn:hover {
+    background: var(--blue);
+    color: #fff;
+  }
+
+  /* Combined bottom row under chart */
+  .chart-bottom-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 8px;
+    border-radius: 8px;
+  }
+
+  .chart-bottom-left {
+    flex: 0 0 auto;
+  }
+
+  .chart-bottom-center {
+    flex: 1 1 auto;
+    text-align: center;
+    font-size: 18px;
+    font-weight: 400;
+  }
+
+  .chart-bottom-right {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 25px;
+    /* tightened gap between action buttons */
+  }
+
+  /* Keep bottom-btn styles consistent */
+  .bottom-btn {
+    padding: 6px 10px;
+    border-radius: 6px;
+  }
+
+  .bottom-btn.danger {
+    background: #fff;
+    color: var(--text);
+    border: 1px solid var(--border);
+    font-weight: 400;
+  }
+
+  /* Specific button color variations */
+  .optionchain-btn {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  .optionchain-btn.optionchain-primary {
+    background: var(--bg);
+    color: var(--text);
+    border-color: var(--border);
+  }
+
+  .bottom-btn.close-all {
+    color: var(--text);
+  }
+
+  .bottom-btn.cancel-all {
+    color: var(--text);
+  }
+
+  /* Ensure bottom buttons do not introduce extra margin */
+  .chart-bottom-right .bottom-btn {
+    margin: 0 !important;
+    line-height: 1;
+    padding: 6px 8px;
+    /* slightly narrower to help fit */
+  }
+
+  /* LOW + HIGH block (text above value) */
+  .lh-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 45px;
+  }
+
+  .lh-text {
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--text);
+    margin-bottom: 1px;
+  }
+
+  .lh-value {
+    font-size: 11px;
+    color: var(--text);
+    font-weight: 400;
+  }
+
+  /* BAR */
+  .ltp-bar {
+    flex-grow: 1;
+    height: 2px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    position: relative;
+  }
+
+  /* Progress Fill */
+  #ltpProgress {
+    height: 150%;
+    width: 0%;
+    transition: width 0.3s linear;
+  }
+
+  .ltp-bubble {
+    width: 12px;
+    height: 12px;
+    background: var(--green);
+    border: 2px solid var(--green);
+    border-radius: 50%;
+    position: absolute;
+    top: -5px;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  /* main grid */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 0.7fr 2.9fr 0.7fr;
+    gap: 3px;
+    margin-top: 1px;
+  }
+
+  .panel {
+    padding: 5px;
+    height: auto !important;
+    /* allow panels to size to their content */
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  /* Hidden by default */
+  .chart-fullscreen-hidden {
+    display: none;
+  }
+
+  /* Fullscreen Overlay */
+  #chartFullscreenOverlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: var(--bg);
+    z-index: 999999;
+    padding: 0;
+  }
+
+  /* Close button */
+  #closeFullscreenBtn {
+    position: absolute;
+    top: 15px;
+    right: 20px;
+    background: var(--red);
+    color: #fff;
+    border: none;
+    padding: 10px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 17px;
+    z-index: 1000000;
+  }
+
+  #fullscreenChartContainer {
+    width: 100vw;
+    height: 100vh;
+  }
+
+  /* Expand Chart Button */
+  .expand-btn {
+    padding: 4px 8px;
+    border: none;
+    cursor: pointer;
+    font-size: 16px;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .expand-btn i {
+    height: 10px;
+    width: 20px;
+  }
+
+  /* Fullscreen Chart Overlay */
+  .chart-fullscreen {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100px !important;
+    height: 400px !important;
+    background: var(--bg);
+    z-index: 999999;
+    padding: 10px;
+    border-radius: 0 !important;
+  }
+
+  /* Close fullscreen button */
+  #closeFullscreenBtn {
+    position: absolute;
+    top: 15px;
+    right: 20px;
+    background: var(--red);
+    color: #fff;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 16px;
+    z-index: 9999999;
+  }
+
+  /* strike boxes */
+  .strike-box {
+    background: var(--bg);
+    padding: 4px;
+    /* slightly reduced */
+    border-radius: 8px;
+    border: 1px solid var(--bg-panel);
+    margin-top: 2px;
+    margin-bottom: 2px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+
+  .strike-label {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 2px;
+    justify-content: flex-start;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 400;
+    margin-bottom: 1px;
+  }
+
+  .strike-value {
+    margin-bottom: 8px;
+    margin-top: 2px;
+    font-size: 18px;
+    font-weight: 400;
+  }
+
+  .strike-actions {
+    margin-top: 6px;
+  }
+
+  .strike-small {
+    color: var(--text);
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-weight: 400;
+    width: max-content;
+    margin-bottom: 6px;
+    font-size: 14px;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .strike-select {
+    position: relative;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    padding: 5px;
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 15px;
+    width: 100%;
+    cursor: pointer;
+  }
+
+  .call-action-area,
+  .put-action-area {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    margin-bottom: 15px;
+    padding: 4px 0;
+    /* reduce vertical space so depth fits */
+    gap: 3px;
+  }
+
+  /* Bid/Ask qty box between actions and bar */
+  .bid-ask-box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px 0;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    min-width: 10px;
+    align-items: center;
+  }
+
+  .bid-ask-row {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .ba-label {
+    font-size: 12px;
+    color: var(--text);
+  }
+
+  .ba-value {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--text);
+  }
+
+  .put-buttons {
+    display: flex;
+    flex-direction: column;
+    align-items: end;
+    gap: 6px;
+    /* compact gaps */
+    flex-grow: 1;
+  }
+
+  .action-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    /* compact gaps */
+    flex-grow: 1;
+  }
+
+  /* RIGHT side vertical bar */
+  .vertical-bar {
+    width: 34px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-left: -15px;
+    padding-top: 3px;
+  }
+
+  .bar-high,
+  .bar-low {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--text);
+    text-align: center;
+  }
+
+  /* Line */
+  .bar-line {
+    width: 1px;
+    height: 250px;
+    /* increased for taller vertical LTP bar */
+    background: var(--border);
+    border-radius: 3px;
+    position: relative;
+    margin: 3px 0;
+  }
+
+  /* Moving marker */
+  .bar-marker {
+    width: 12px;
+    height: 12px;
+    background: var(--green);
+    border-radius: 50%;
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 0;
+    transition: bottom 0.35s ease;
+    pointer-events: none;
+  }
+
+  /* buttons */
+  button {
+    padding: 10px 12px;
+    font-size: 14px;
+    border: none;
+    border-radius: 8px;
+    font-weight: 400;
+    cursor: pointer;
+  }
+
+  .action-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .btn-buy {
+    margin-top: 2px;
+    background: var(--green);
+    color: #fff;
+    width: 110px;
+    text-align: center;
+  }
+
+  .btn-exit {
+    margin-top: 5px;
+    width: 110px;
+    background: var(--red);
+    color: #fff;
+    text-align: center;
+  }
+
+  /* side dropdowns */
+  .side-dropdown-wrapper {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .side-dropdown-btn {
+    padding: 8px 12px;
+    background: var(--bg-soft);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  .side-dropdown-menu {
+    position: absolute;
+    right: 0;
+    left: auto;
+    top: 100%;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    min-width: 180px;
+    display: none;
+    box-shadow: var(--shadow);
+    z-index: 100;
+    margin-top: 4px;
+  }
+
+  .side-dropdown-menu.show {
+    display: block;
+  }
+
+  .side-dropdown-item {
+    padding: 10px 14px;
+    cursor: pointer;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    font-size: 14px;
+  }
+
+  .side-dropdown-item:hover {
+    background: var(--bg-soft);
+  }
+
+  .side-dropdown-item:last-child {
+    border-bottom: none;
+  }
+
+  #buyPutMenu,
+  #exitPutMenu {
+    left: auto;
+    right: 0;
+  }
+
+  /* chart area */
+  .chart-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 2px;
+    background: var(--bg-soft);
+    border-radius: 8px;
+    border: 3px solid var(--border);
+    margin-bottom: 7px;
+  }
+
+  .chart-area {
+    width: 100%;
+    height: 330px;
+    border-radius: 8px;
+    border: 3px solid var(--border);
+    background: var(--bg-soft);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: var(--text);
+  }
+
+  /* MTM Value */
+  .bottom-summary-box {
+    background: var(--bg);
+    margin-bottom: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 400;
+    font-size: 18px;
+    line-height: 1;
+    color: var(--text);
+  }
+
+  .mtm-value {
+    font-size: 18px;
+  }
+
+  /* bottom bar */
+  .bottom-bar {
+    margin-top: 1px;
+    margin-left: 430px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 100px;
+  }
+
+  .optionchain-btn {
+    padding: 4px 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    text-align: left;
+    font-weight: 400;
+    cursor: pointer;
+    font-size: 15px;
+    transition: all 0.25s ease;
+    color: var(--text);
+  }
+
+  /* Action Buttons */
+  .bottom-btn {
+    padding: 2px 5px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    text-align: center;
+    font-weight: 400;
+    cursor: pointer;
+    font-size: 15px;
+    transition: all 0.25s ease;
+    color: var(--text);
+  }
+
+  /* .close-all:hover {
+  background-image: linear-gradient(135deg, #31b6b6, #82a0a0, #0b6969);
+  color: #ad1b1b;
+  transition: all 0.2s linear;
+}
+
+.cancel-all:hover {
+  background-image: linear-gradient(135deg, #31b6b6, #82a0a0, #0b6969);
+  color: #ad1b1b;
+  transition: all 0.2s linear;
+} */
+
+  .refresh-btn {
+    cursor: pointer;
+  }
+
+  .refresh-btn:hover {
+    background-image: linear-gradient(135deg, #5e8989, #51dede, #92d0d0);
+    color: black;
+  }
+
+  /* POSITIONS TABLE SECTION */
+  .positions-section {
+    margin-top: 2px;
+    padding: 2px;
+  }
+
+  /* Top Tabs */
+  .pos-tabs {
+    display: flex;
+    gap: 50px;
+    font-size: 16px;
+    font-weight: bold;
+    padding-bottom: 3px;
+    border-bottom: 2px solid var(--border);
+  }
+
+  .pos-tabs .tab {
+    padding: 5px 8px;
+    font-weight: 400;
+    cursor: pointer;
+    color: var(--text);
+    border-bottom: 3px solid transparent;
+    transition: color 0.12s ease, border-bottom-color 0.12s ease;
+  }
+
+  .pos-tabs .tab.active {
+    color: #c73a2b;
+    border-bottom: 2px solid #c73a2b;
+  }
+
+  /* Risk Protection form styling */
+  .risk-protection-form {
+    background: linear-gradient(180deg, var(--bg-panel), var(--bg-soft));
+    padding: 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+
+  .risk-protection-form label {
+    font-size: 15px;
+    color: var(--text);
+  }
+
+  .risk-protection-form input {
+    margin-top: 6px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    outline: none;
+    font-size: 14px;
+  }
+
+  .risk-protection-form input:focus {
+    border-color: var(--blue);
+    box-shadow: 0 6px 18px rgba(11, 110, 110, 0.12);
+  }
+
+  .risk-protection-form input::placeholder {
+    color: var(--text);
+  }
+
+  .risk-protection-form .summary-card {
+    flex: 1;
+    padding: 10px;
+    border-radius: 8px;
+    background: linear-gradient(180deg,
+        rgba(255, 255, 255, 0.02),
+        rgba(255, 255, 255, 0.01));
+    border: 1px solid var(--border);
+    text-align: center;
+  }
+
+  .risk-protection-form .summary-card .label {
+    font-size: 15px;
+    color: var(--text);
+  }
+
+  .risk-protection-form .summary-card .value {
+    font-size: 15px;
+    font-weight: 400;
+    margin-top: 6px;
+  }
+
+  .rp-accept-summary {
+    margin-top: 6px;
+    color: var(--text);
+    font-size: 14px;
+  }
+
+  /* Net Qty Line */
+  .net-info {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-around;
+    margin-top: 4px;
+    margin-bottom: 4px;
+    font-weight: 400;
+    color: var(--text);
+    margin-left: 18px;
+    gap: 20px;
+  }
+
+  /* Table Style */
+  .positions-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding-bottom: 10px;
+  }
+
+  .positions-table-wrapper::-webkit-scrollbar {
+    height: 8px;
+  }
+
+  .positions-table-wrapper::-webkit-scrollbar-thumb {
+    background: var(--bg-soft);
+    border-radius: 10px;
+  }
+
+  .positions-table-wrapper::-webkit-scrollbar-track {
+    background: var(--bg);
+  }
+
+  .positions-table {
+    width: max-content;
+    border-collapse: collapse;
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  .positions-table thead {
+    font-size: 15px;
+    font-weight: bold;
+  }
+
+  body.dark .positions-table thead,
+  body.teal .positions-table thead {
+    background: var(--bg-soft);
+    color: var(--text);
+  }
+
+  .positions-table th,
+  .positions-table td {
+    padding: 5px 8px;
+    white-space: nowrap;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* HEADER */
+  .positions-table thead th {
+    background: var(--bg-soft);
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 400;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+
+  /* SET MIN WIDTH FOR EACH IMPORTANT COLUMN */
+  .positions-table th:nth-child(2),
+  .positions-table td:nth-child(2) {
+    min-width: 80px;
+  }
+
+  .positions-table th,
+  .positions-table td {
+    min-width: 90px;
+  }
+
+  /* P&L colors */
+  .real-pl,
+  .unreal-pl,
+  .total-pl {
+    font-weight: 400 !important;
+  }
+
+  .positions-table th {
+    font-weight: 400;
+  }
+
+  body.dark .positions-table thead th,
+  body.teal .positions-table thead th {
+    background: var(--bg-panel);
+    color: var(--text);
+  }
+
+  /* Empty message styling */
+  .positions-table .empty-msg {
+    padding: 130px 0 !important;
+    font-size: 14px;
+    color: var(--text);
+    text-align: center;
+    width: 100%;
+    border: none !important;
+  }
+
+  .empty-msg {
+    text-align: center;
+    padding: 20px 0;
+    color: var(--text);
+  }
+
+  .set-sl-btn {
+    background: none !important;
+    border: none !important;
+    padding: 2px !important;
+    font-size: 18px !important;
+    cursor: pointer;
+    color: var(--text) !important;
+  }
+
+  .set-sl-btn:hover {
+    color: var(--text) !important;
+  }
+
+  .set-sl-btn i {
+    font-size: 14px !important;
+    opacity: 0.7;
+  }
+
+  .set-target-btn {
+    background: none !important;
+    border: none !important;
+    padding: 2px !important;
+    font-size: 18px !important;
+    cursor: pointer;
+    color: var(--text) !important;
+  }
+
+  /* Compact depth row styles (Bid — Price — Ask) */
+  .depth-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    width: 100%;
+  }
+
+  .depth-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .depth-bid,
+  .depth-ask {
+    min-width: 35px;
+  }
+
+  .depth-price {
+    flex: 1 1 auto;
+  }
+
+  .depth-label {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--text);
+  }
+
+  .depth-qty {
+    font-weight: 400;
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  .depth-price-val {
+    font-size: 18px;
+    font-weight: 400;
+    color: var(--text);
+  }
+
+  /* Depth table (5 levels) */
+  .depth-table {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 4px 6px;
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    width: 70%;
+  }
+
+  .depth-level {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px;
+
+    >div:nth-child(1) {
+      text-align: left !important;
+    }
+
+    >div:nth-child(2) {
+      text-align: center !important;
+      display: flex;
+      justify-content: center;
+    }
+
+    >div:nth-child(3) {
+      text-align: right !important;
+    }
+  }
+
+  .depth-level.depth-level-header {
+    font-size: 13px;
+    color: var(--text);
+    opacity: 0.9;
+  }
+
+  .depth-level .depth-qty {
+    font-weight: 400;
+    font-size: 13px;
+  }
+
+  .depth-level .depth-price-val {
+    font-weight: 400;
+    font-size: 14px;
+  }
+
+  /* Ensure depth table fully visible without scroll */
+  .depth-table {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  /* Make rows slightly more compact so five levels fit comfortably */
+  .depth-level {
+    padding: 2px 4px;
+  }
+
+  /* Allow parent containers to expand rather than clipping content */
+  .call-action-area,
+  .put-action-area {
+    align-items: flex-start;
+  }
+
+  /* If vertical bar is tall, reduce its height slightly so depth table and bar fit side-by-side */
+  .bar-line {
+    height: 180px;
+    /* increased for taller vertical LTP bar */
+  }
+
+
+  .set-target-btn:hover {
+    color: var(--text) !important;
+  }
+
+  .set-target-btn i {
+    font-size: 14px !important;
+    opacity: 0.7;
+  }
+
+  .trade-set-btn {
+    background: none !important;
+    border: none !important;
+    padding: 2px !important;
+    font-size: 18px !important;
+    cursor: pointer;
+    color: var(--text) !important;
+  }
+
+  .trade-set-btn:hover {
+    color: var(--text) !important;
+  }
+
+  .trade-set-btn i {
+    font-size: 14px !important;
+    opacity: 0.7;
+  }
+
+  .exitRowBtn {
+    background: none !important;
+    border: none !important;
+    padding: 2px !important;
+    font-size: 14px !important;
+    cursor: pointer;
+    color: var(--text) !important;
+  }
+
+  .exitRowBtn:hover {
+    color: var(--text) !important;
+  }
+
+  /* Footer Styling */
+  .tx-footer {
+    width: 100%;
+    margin-top: 5px;
+    padding: 3px 12px;
+    background: var(--bg-panel);
+    border-top: 1px solid var(--border);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .tx-footer h3 {
+    margin-bottom: 5px;
+    font-size: 16px;
+    font-weight: 400;
+    color: var(--text);
+  }
+
+  .tx-footer ol {
+    margin-left: 5px;
+  }
+
+  .tx-footer li {
+    margin-bottom: 3px;
+  }
+
+  /* toast */
+  .toast-container {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 999999;
+  }
+
+  .toast {
+    background: var(--bg-panel);
+    padding: 12px 16px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 14px;
+    color: var(--text);
+    box-shadow: var(--shadow);
+  }
+
+  /* chips */
+  .chip {
+    display: none;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--bg-soft);
+    font-weight: 400;
+    color: var(--text);
+  }
+
+  .order-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.6);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 999999;
+  }
+
+  .hidden {
+    display: none;
+  }
+
+  .order-modal-box {
+    width: 450px;
+    background: #fff;
+    border-radius: 12px;
+    overflow: hidden;
+    font-family: Arial;
+  }
+
+  .modal-header {
+    padding: 15px;
+    color: #fff;
+    font-size: 18px;
+    font-weight: bold;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .modal-header.buy {
+    background: #25a244;
+  }
+
+  .modal-header.exit {
+    background: #d73a3a;
+  }
+
+  .close-modal {
+    background: none;
+    border: none;
+    color: #fff;
+    font-size: 24px;
+    cursor: pointer;
+  }
+
+  .modal-content {
+    padding: 20px;
+    color: #333;
+  }
+
+  .modal-row {
+    font-size: 18px;
+    margin-bottom: 10px;
+  }
+
+  .tag {
+    background: #e0e0e0;
+    padding: 6px 12px;
+    border-radius: 999px;
+    margin-right: 6px;
+    font-size: 13px;
+  }
+
+  .order-types {
+    display: flex;
+    gap: 8px;
+    margin: 15px 0;
+    flex-wrap: wrap;
+  }
+
+  .o-btn {
+    padding: 8px 14px;
+    border-radius: 6px;
+    border: 1px solid #999;
+    background: #fff;
+    cursor: pointer;
+  }
+
+  .o-btn.active {
+    background: #25a244;
+    color: #fff;
+    border-color: #25a244;
+  }
+
+  .qty-price-row {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 10px;
+  }
+
+  .qty-box,
+  .price-box {
+    display: flex;
+    flex-direction: column;
+    font-size: 14px;
+  }
+
+  .qty-controls {
+    display: flex;
+    gap: 5px;
+  }
+
+  .qty-controls button {
+    width: 32px;
+    background: #f0f0f0;
+    border: 1px solid #bbb;
+    cursor: pointer;
+  }
+
+  .qty-controls input {
+    width: 60px;
+    padding: 6px;
+  }
+
+  .price-box input {
+    padding: 6px;
+    width: 130px;
+  }
+
+  .modal-footer {
+    margin-top: 20px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .cancel-btn {
+    padding: 10px 20px;
+    background: #ddd;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .place-btn {
+    padding: 10px 20px;
+    background: #25a244;
+    border: none;
+    color: #fff;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+
+  /* ---------- TABLETS (max-width:1024px) ---------- */
+  @media (max-width: 1024px) {
+    .top-controls {
+      grid-template-columns: repeat(3, 1fr) !important;
+    }
+
+    .index-ltp-section {
+      width: 100%;
+      justify-content: center !important;
+      padding: 0 10px;
+    }
+
+    .index-box-row {
+      flex-wrap: wrap;
+      gap: 10px;
+      width: 100%;
+      justify-content: center;
+    }
+
+    .ltp-row {
+      width: 220px !important;
+      justify-content: center;
+    }
+
+    .index-value {
+      font-size: 18px !important;
+    }
+
+    .main-grid {
+      grid-template-columns: 1fr 1fr !important;
+      grid-template-areas:
+        "chart chart"
+        "call put";
+    }
+
+    /* attach names for areas */
+    .panel.chart-panel {
+      grid-area: chart;
+    }
+
+    aside.panel:nth-of-type(1) {
+      grid-area: call;
+    }
+
+    aside.panel:nth-of-type(3) {
+      grid-area: put;
+    }
+
+    .chart-area {
+      height: 320px !important;
+    }
+
+    .vertical-bar {
+      transform: scale(0.85);
+    }
+
+    /* keep header centered but slightly narrower on tablet */
+    .header {
+      max-width: 940px;
+      padding: 8px 12px;
+    }
+
+    .chart-controls-section {
+      padding: 0 8px;
+      gap: 10px;
+    }
+
+    .chart-select {
+      min-width: 120px;
+    }
+  }
+
+  @media (max-width: 980px) {
+    .header {
+      flex-direction: column;
+      gap: 10px;
+      height: auto;
+      /* allow stacking */
+      max-width: 100%;
+      margin: 0;
+      border-radius: var(--radius);
+    }
+
+    .center-info {
+      position: static;
+      transform: none;
+      margin: 0 auto;
+      order: 2;
+    }
+
+    #themeToggle {
+      order: 3;
+      margin: 4px auto;
+    }
+
+    .broker-box {
+      width: auto;
+      order: 5;
+    }
+
+    .chart-controls-section {
+      justify-content: center;
+    }
+  }
+
+  /* ============================
+   FULL WIDTH MOBILE FIX
+   ============================ */
+
+  @media (max-width: 768px) {
+
+    /* Remove global padding */
+    body,
+    html,
+    .app {
+      padding: 0 !important;
+      margin: 0 !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      overflow-x: hidden !important;
+    }
+
+    /* Make header full width (not a card) */
+    .header {
+      width: 100% !important;
+      border-radius: 0 !important;
+      padding: 12px !important;
+    }
+
+    .broker-box {
+      width: auto;
+      align-items: center;
+      justify-content: center;
+      order: 5;
+    }
+
+    /* TOP CONTROLS full width */
+    .top-controls {
+      width: 100% !important;
+      margin: 0 !important;
+      padding: 8px !important;
+    }
+
+    /* Remove panel padding on mobile (they cause shrinking) */
+    .panel {
+      padding: 8px 4px !important;
+      width: 100% !important;
+      margin: 0 !important;
+    }
+
+    .index-ltp-section {
+      padding: 0 !important;
+      width: 100% !important;
+      justify-content: center !important;
+    }
+
+    .index-box-row {
+      flex-direction: column;
+      text-align: center;
+      width: 100% !important;
+      padding: 12px !important;
+      gap: 14px !important;
+    }
+
+    .chip {
+      font-size: 16px !important;
+    }
+
+    .index-value {
+      font-size: 20px !important;
+    }
+
+    .ltp-row {
+      width: 260px !important;
+      max-width: 100%;
+      justify-content: center;
+    }
+
+    .ltp-bar {
+      height: 7px !important;
+    }
+
+    #ltpBubble {
+      font-size: 10px !important;
+      top: -20px !important;
+    }
+
+    /* MAIN GRID full width */
+    .main-grid {
+      width: 100% !important;
+      max-width: 100% !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      gap: 8px !important;
+    }
+
+    /* Chart area full width */
+    .chart-area {
+      width: 100% !important;
+      margin: 0 !important;
+      border-radius: 0 !important;
+    }
+
+    /* Strike box full width */
+    .strike-box {
+      width: 100% !important;
+      margin: 0 0 12px 0 !important;
+    }
+
+    /* Call & Put panels full width */
+    aside.panel {
+      width: 100% !important;
+    }
+
+    /* Bottom tab section fix */
+    .positions-section {
+      padding: 0 !important;
+      margin: 0 !important;
+    }
+
+    /* Full width positions table */
+    .positions-table-wrapper {
+      width: 100% !important;
+      padding: 0 !important;
+      margin: 0 !important;
+    }
+
+    /* Chart controls mobile */
+    .chart-controls-section {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+
+    .chart-control-item {
+      justify-content: space-between;
+      width: 100%;
+    }
+  }
+
+  /* ---------- MOBILE (max-width:768px) ---------- */
+  @media (max-width: 768px) {
+
+    /* TOP CONTROLS → 2 columns */
+    .top-controls {
+      grid-template-columns: repeat(2, 1fr) !important;
+    }
+
+    /* MAIN GRID becomes SINGLE COLUMN with Chart on top */
+    .main-grid {
+      grid-template-columns: 1fr !important;
+      grid-template-areas:
+        "chart"
+        "call"
+        "put";
+      width: 100% !important;
+      max-width: 100% !important;
+      padding: 0 !important;
+      margin: 0 !important;
+    }
+
+    .panel {
+      padding: 6px !important;
+    }
+
+    .panel.chart-panel {
+      grid-area: chart;
+      order: 1;
+      height: auto !important;
+    }
+
+    .chart-panel,
+    aside.panel {
+      width: 100% !important;
+    }
+
+    aside.panel:nth-of-type(1) {
+      grid-area: call;
+      order: 2;
+      height: auto !important;
+    }
+
+    aside.panel:nth-of-type(3) {
+      grid-area: put;
+      order: 3;
+      height: auto !important;
+    }
+
+    .chart-area {
+      height: 280px !important;
+    }
+
+    .strike-box {
+      padding: 10px;
+    }
+
+    /* BUY/EXIT BUTTONS become vertical overall, but keep each action-row
+     (primary button + dropdown arrow) on a single line */
+    .action-buttons,
+    .put-buttons {
+      flex-direction: column !important;
+      gap: 20px !important;
+      width: 100%;
+    }
+
+    /* Primary button + small dropdown arrow should stay inline */
+    .action-row {
+      display: flex;
+      flex-direction: row;
+      gap: 8px;
+      align-items: center;
+      width: 100%;
+    }
+
+    /* Make primary buttons flexible while keeping dropdown arrows compact */
+    .action-row>button,
+    .action-row .btn-buy,
+    .action-row .btn-exit {
+      flex: 1 1 auto;
+      width: auto;
+    }
+
+    .action-row .side-dropdown-wrapper {
+      flex: 0 0 auto;
+    }
+
+    /* Keep most buttons full-width elsewhere */
+    button {
+      width: 100%;
+    }
+
+    /* Compact dropdown arrow button */
+    .side-dropdown-btn {
+      padding: 8px 10px;
+      min-width: 40px;
+      width: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Vertical bars shrink */
+    .vertical-bar {
+      transform: scale(0.75);
+      margin-left: 5px;
+    }
+
+    /* SIDE DROPDOWN shift inside screen */
+    .side-dropdown-menu {
+      min-width: 150px !important;
+      right: 0 !important;
+      left: auto !important;
+    }
+
+    #buyCallMenu,
+    #exitCallMenu,
+    #buyPutMenu,
+    #exitPutMenu {
+      right: 0 !important;
+      left: auto !important;
+    }
+
+    /* Positions table horizontally scrollable */
+    .positions-table-wrapper {
+      overflow-x: auto;
+    }
+
+    /* MODALS: width adjust */
+    .order-modal-box,
+    #slTargetModal .order-modal-box {
+      width: 90% !important;
+    }
+
+    /* Chart controls mobile */
+    .chart-controls-section {
+      padding: 0 5px;
+    }
+
+    .bottom-bar {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* ---------- SMALL MOBILE (max-width:480px) ---------- */
+  @media (max-width: 480px) {
+    .chart-area {
+      height: 230px !important;
+    }
+
+    .top-controls {
+      grid-template-columns: repeat(1, 1fr) !important;
+    }
+
+    .index-box-row {
+      padding: 10px !important;
+      gap: 10px !important;
+    }
+
+    .chip {
+      font-size: 14px !important;
+    }
+
+    .index-value {
+      font-size: 17px !important;
+    }
+
+    .ltp-row {
+      max-width: 210px !important;
+    }
+
+    .lh-value {
+      font-size: 10px !important;
+    }
+
+    .vertical-bar {
+      transform: scale(0.65);
+    }
+
+    .strike-value {
+      font-size: 18px;
+    }
+
+    .chart-control-item {
+      padding: 4px 8px;
+    }
+
+    .refresh-chart-btn {
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    .chart-select {
+      min-width: 120px;
+      font-size: 12px;
+    }
+  }
+
+  /* ---------- RESPONSIVE: .algo-touch & header adjustments ---------- */
+  @media (max-width: 1200px) {
+    .header {
+      flex-wrap: wrap;
+      height: auto;
+      gap: 6px;
+      padding: 8px;
+      align-items: center;
+    }
+
+    /* Let center-info flow instead of absolute centering */
+    .center-info {
+      position: static;
+      left: auto;
+      transform: none;
+      margin: 4px auto;
+      order: 2;
+    }
+
+    #themeToggle {
+      margin-left: 20px;
+      margin-right: 25px;
+      order: 3;
+    }
+
+    /* Make algo-touch participate in normal flow */
+    .algo-touch {
+      position: static;
+      right: auto;
+      margin-left: 0;
+      margin-right: 8px;
+      order: 4;
+      padding: 4px 8px;
+    }
+
+    .broker-box {
+      width: auto;
+      margin-left: 25px;
+      margin-right: 5px;
+      order: 5;
+    }
+
+    .header-spacer {
+      display: none;
+    }
+  }
+
+  @media (max-width: 768px) {
+    .top-controls {
+      grid-template-columns: repeat(4, 1fr) !important;
+      gap: 12px;
+    }
+
+    .logo-box {
+      min-width: 120px;
+    }
+
+    .algo-touch {
+      padding: 3px 6px;
+      border-radius: 6px;
+    }
+
+    .algo-touch .algo-touch-wrapper {
+      gap: 6px;
+      font-size: 13px;
+    }
+  }
+
+  @media (max-width: 480px) {
+
+    /* On very small screens keep the toggle visible but hide the text label
+     to save horizontal space. The input remains interactive. */
+    .algo-touch {
+      padding: 2px 6px;
+      font-size: 0;
+      /* hide the text node while keeping the input visible */
+      order: 4;
+    }
+
+    .algo-touch input {
+      width: 18px;
+      height: 18px;
+      margin-right: 0;
+      vertical-align: middle;
+    }
+
+    .title {
+      font-size: 12px;
+    }
+
+    .logo img {
+      width: 48px;
+      height: 40px;
+    }
+
+    .center-info {
+      font-size: 13px;
+      padding: 4px 8px;
+    }
+
+    .top-controls {
+      grid-template-columns: repeat(1, 1fr) !important;
+      gap: 8px;
+    }
+  }
+}
+
+/* RAT Button & Modal Premium Styling */
+.rat-btn {
+  border: 1.5px solid #FFD700 !important;
+  background: var(--bg-soft);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 40px;
+  border-radius: 8px !important;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+  box-shadow: 0 0 4px rgba(255, 215, 0, 0.1);
+  white-space: nowrap;
+  min-height: 32px;
+  margin-top: 0 !important;
+}
+
+.rat-btn:hover {
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.15), rgba(255, 215, 0, 0.25));
+  box-shadow: 0 0 10px rgba(255, 215, 0, 0.25);
+  transform: translateY(-1px);
+}
+
+.rat-btn:active {
+  transform: translateY(0);
+}
+
+.rat-btn.active {
+  background: #FFD700 !important;
+  color: #000000 !important;
+  box-shadow: 0 0 12px rgba(255, 215, 0, 0.45);
+}
+
+.rat-btn.active:hover {
+  background: #ffe033 !important;
+  box-shadow: 0 0 15px rgba(255, 215, 0, 0.6);
+}
+
+.rat-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 99999;
+  animation: ratFadeIn 0.2s ease-out;
+}
+
+.rat-modal-box {
+  width: 420px;
+  max-width: 95%;
+  background: var(--bg-panel);
+  border: 1.5px solid #FFD700;
+  border-radius: 16px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), 0 0 20px rgba(255, 215, 0, 0.15);
+  overflow: hidden;
+  animation: ratScaleUp 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.rat-modal-header {
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.08), rgba(255, 215, 0, 0.01));
+  border-bottom: 1px solid var(--border);
+  padding: 14px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.rat-modal-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.rat-modal-close {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 20px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border-radius: 50%;
+}
+
+.rat-modal-close:hover {
+  color: #FFD700;
+  background: rgba(255, 215, 0, 0.1);
+}
+
+.rat-modal-body {
+  padding: 20px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+@keyframes ratFadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ratScaleUp {
+  from {
+    transform: scale(0.96);
+    opacity: 0;
+  }
+
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}

@@ -1,0 +1,661 @@
+@import url('https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,1..1000&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+// Overriding default theme variables to use a premium light mint-teal system
+$body-bg: #eef6f6;
+$body-color: #0b4a4b;
+
+$primary: #008080;      // Premium Teal
+$secondary: #546E6F;    // Readable muted text (was #e0f2f1 which was invisible)
+$success: #00bfa5;      // Profit accent
+$danger: #ef5350;       // Crimson danger
+$warning: #ff8a65;      // Amber warning
+$info: #4db6ac;
+
+$theme-colors: (
+  "primary": $primary,
+  "secondary": $secondary,
+  "success": $success,
+  "danger": $danger,
+  "warning": $warning,
+  "info": $info,
+  "dark": #0b4a4b,
+  "light": #ffffff
+);
+
+// Advanced custom obsidian color definitions (Mapped to light parameters)
+$obsidian-card: #ffffff;
+$obsidian-header: #ffffff;
+$obsidian-border: #b2dfdb;
+$neon-teal-glow: rgba(0, 128, 128, 0.08);
+
+@import "bootstrap/scss/bootstrap.scss";
+
+:root {
+  --primary: #008080;
+  --primary-light: #20B2AA;
+  --primary-dark: #006666;
+  --secondary: #E0F2F1;
+  --accent: #00BFA5;
+  --accent-light: #4DB6AC;
+  --danger: #EF5350;
+  --warning: #FF8A65;
+  --text-dark: #0b4a4b;
+  --text-medium: #37474F;
+  --text-light: #78909C;
+  --border: #B2DFDB;
+  --bg-light: #E0F2F1;
+  --bg-white: #FFFFFF;
+  --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+
+// --- Global UI Redefinition ---
+body {
+  background: var(--bg-light) !important;
+  color: var(--text-dark) !important;
+  font-family: "Google Sans Flex", -apple-system, sans-serif !important;
+  overflow-x: hidden;
+  letter-spacing: -0.01em;
+}
+
+body, h1, h2, h3, h4, h5, h6, p, span, a, button, input, select, textarea, td, th, div, li, label, option {
+  &:not(.fa-solid):not(.fa-brands):not(.fa-regular):not(.fa):not([class*="fa-"]) {
+    font-family: "Google Sans Flex", sans-serif !important;
+    font-optical-sizing: auto;
+    font-variation-settings: "slnt" 0, "wdth" 100, "GRAD" 0, "ROND" 0;
+  }
+}
+
+// --- Global Text Visibility Fixes ---
+.text-dark {
+  color: var(--text-dark) !important;
+}
+
+.text-medium {
+  color: var(--text-medium) !important;
+}
+
+.text-light {
+  color: var(--text-light) !important;
+}
+
+.text-secondary {
+  color: var(--text-medium) !important;
+}
+
+.text-muted {
+  color: var(--text-light) !important;
+}
+
+.small, small {
+  font-size: 0.9rem !important;
+}
+
+// Custom Scrollbar
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #eef6f6;
+}
+::-webkit-scrollbar-thumb {
+  background: #b2dfdb;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: $primary;
+}
+
+// --- Elite Glassmorphic & Obsidian Container Elements ---
+.card-premium {
+  background: #ffffff;
+  border: 1px solid $obsidian-border;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0, 128, 128, 0.04);
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  position: relative;
+  overflow: hidden;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba($primary, 0.35), transparent);
+    transform: translateX(-100%);
+    transition: transform 0.6s ease;
+  }
+
+  &:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 40px 0 rgba(0, 128, 128, 0.08);
+    border-color: rgba($primary, 0.25);
+
+    &::before {
+      transform: translateX(100%);
+    }
+  }
+
+  .card-header-premium {
+    background: linear-gradient(90deg, #f8fafc 0%, rgba(#f8fafc, 0.6) 100%);
+    border-bottom: 1px solid $obsidian-border;
+    padding: 1.1rem 1.5rem;
+    font-weight: 600;
+    color: $primary;
+    font-family: 'Space Grotesk', sans-serif;
+    letter-spacing: -0.01em;
+  }
+}
+
+// --- Premium Glowing Action Buttons ---
+.btn-teal {
+  background: linear-gradient(135deg, $primary 0%, darken($primary, 15%) 100%);
+  color: #ffffff !important;
+  font-weight: 600;
+  border: 1px solid rgba($primary, 0.2);
+  padding: 0.6rem 1.5rem;
+  border-radius: 10px;
+  box-shadow: 0 4px 14px 0 rgba($primary, 0.2);
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+
+  &:hover {
+    background: linear-gradient(135deg, lighten($primary, 5%) 0%, $primary 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px 0 rgba($primary, 0.4);
+  }
+
+  &:active {
+    transform: translateY(0);
+    box-shadow: 0 4px 10px 0 rgba($primary, 0.2);
+  }
+
+  &:disabled {
+    background: #e2e8f0;
+    color: #94a3b8 !important;
+    border-color: #e2e8f0;
+    box-shadow: none;
+    transform: none;
+    cursor: not-allowed;
+  }
+}
+
+.btn-outline-teal {
+  background: rgba($primary, 0.05);
+  color: $primary !important;
+  border: 1.5px solid rgba($primary, 0.3);
+  font-weight: 600;
+  padding: 0.6rem 1.5rem;
+  border-radius: 10px;
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+
+  &:hover {
+    background: rgba($primary, 0.1);
+    color: lighten($primary, 5%) !important;
+    border-color: lighten($primary, 5%);
+    box-shadow: 0 0 15px rgba($primary, 0.2);
+    transform: translateY(-1px);
+  }
+}
+
+// --- Premium Badges and Dynamic Labels ---
+.badge-teal {
+  background: rgba($primary, 0.1);
+  color: $primary;
+  font-weight: 600;
+  border: 1px solid rgba($primary, 0.25);
+  padding: 0.4em 0.8em;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+// --- Dynamic Interactive Tickers ---
+.list-group-item-action {
+  transition: all 0.25s ease;
+  border-left: 0px solid transparent;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.02) !important;
+    border-left: 4px solid $primary !important;
+    padding-left: 1.25rem !important;
+  }
+}
+
+// --- Premium Sidebar Navigation Drawer ---
+.sidebar-premium {
+  width: 280px;
+  height: 100vh;
+  position: fixed;
+  top: 0;
+  left: 0;
+  background: linear-gradient(180deg, #090c13 0%, #05070a 100%);
+  border-right: 1px solid $obsidian-border;
+  padding: 2rem 1.5rem;
+  z-index: 1000;
+  transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+
+  @media (max-width: 991.98px) {
+    transform: translateX(-100%);
+    box-shadow: 15px 0 30px rgba(0, 0, 0, 0.5);
+    &.active {
+      transform: translateX(0);
+    }
+  }
+
+  .nav-link {
+    color: #64748b;
+    border-radius: 10px;
+    padding: 0.85rem 1.15rem;
+    margin-bottom: 0.6rem;
+    font-weight: 500;
+    transition: all 0.25s ease;
+    font-family: 'Space Grotesk', sans-serif;
+
+    i {
+      width: 22px;
+      margin-right: 0.85rem;
+      text-align: center;
+      font-size: 1.05rem;
+      transition: transform 0.2s ease;
+    }
+
+    &:hover {
+      color: $primary;
+      background: rgba($primary, 0.04);
+      i {
+        transform: scale(1.15);
+      }
+    }
+
+    &.active {
+      background: linear-gradient(90deg, rgba($primary, 0.12) 0%, rgba($primary, 0.02) 100%);
+      color: $primary;
+      font-weight: 600;
+      border-left: 3px solid $primary;
+      border-top-left-radius: 0;
+      border-bottom-left-radius: 0;
+    }
+  }
+}
+
+// --- Content offset layouts ---
+.main-content {
+  margin-left: 280px;
+  min-height: 100vh;
+  padding: 2.5rem;
+  transition: margin-left 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+
+  @media (max-width: 991.98px) {
+    margin-left: 0;
+    padding: 1.5rem;
+  }
+}
+
+// --- Premium Grid Tables ---
+.table-premium {
+  color: $body-color;
+  margin-bottom: 0;
+
+  thead th {
+    background-color: #f8fafc;
+    border-bottom: 2px solid $obsidian-border;
+    color: #78909c;
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    padding: 1.1rem 1.25rem;
+    font-family: 'Space Grotesk', sans-serif;
+  }
+
+  tbody td {
+    background-color: transparent;
+    border-bottom: 1px solid #f1f5f9;
+    padding: 1.1rem 1.25rem;
+    vertical-align: middle;
+    font-size: 0.875rem;
+  }
+
+  tbody tr {
+    transition: all 0.2s ease;
+    &:hover td {
+      background-color: rgba(0, 128, 128, 0.015);
+    }
+  }
+}
+
+// --- Live Flashing Pulse Keyframes ---
+.pulse-green {
+  color: $success !important;
+  animation: neon-glow-green 2s infinite alternate;
+}
+
+.pulse-red {
+  color: $danger !important;
+  animation: neon-glow-red 2s infinite alternate;
+}
+
+@keyframes neon-glow-green {
+  0% { text-shadow: 0 0 2px rgba($success, 0.1), 0 0 4px rgba($success, 0.05); }
+  100% { text-shadow: 0 0 8px rgba($success, 0.7), 0 0 15px rgba($success, 0.3); }
+}
+
+@keyframes neon-glow-red {
+  0% { text-shadow: 0 0 2px rgba($danger, 0.1), 0 0 4px rgba($danger, 0.05); }
+  100% { text-shadow: 0 0 8px rgba($danger, 0.7), 0 0 15px rgba($danger, 0.3); }
+}
+
+// Custom Glass overlay elements for layouts
+.bg-dark-slate {
+  background-color: #ffffff !important;
+  border-color: #b2dfdb !important;
+}
+
+// Modernizing standard Bootstrap Form Controls
+.form-control, .form-select {
+  background-color: #ffffff;
+  border: 1.5px solid $obsidian-border;
+  color: #0b4a4b;
+  padding: 0.7rem 1rem;
+  border-radius: 10px;
+  transition: all 0.25s ease;
+
+  &:focus {
+    background-color: #ffffff;
+    border-color: $primary;
+    box-shadow: 0 0 12px rgba($primary, 0.1);
+    color: #0b4a4b;
+  }
+
+  &::placeholder {
+    color: #78909c;
+  }
+
+  &:disabled {
+    background-color: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #94a3b8;
+  }
+}
+
+.form-check-input {
+  border: 1.5px solid $obsidian-border;
+  background-color: #ffffff;
+  cursor: pointer;
+  transition: all 0.2s ease;
+
+  &:checked {
+    background-color: $primary !important;
+    border-color: $primary !important;
+  }
+
+  &:focus {
+    border-color: $primary;
+    box-shadow: 0 0 0 0.25rem rgba(0, 128, 128, 0.25);
+  }
+}
+
+.input-group-text {
+  background-color: #f8fafc;
+  border: 1.5px solid $obsidian-border;
+  color: #37474f;
+  border-radius: 10px;
+  padding: 0.7rem 1rem;
+}
+
+.btn-active-plan {
+  background-color: #E0F2F1 !important;
+  color: #0b4a4b !important;
+  border: 1px solid #B2DFDB !important;
+  cursor: default !important;
+  box-shadow: none !important;
+}
+
+.badge-recommended {
+  background-color: var(--primary) !important;
+  color: #ffffff !important;
+}
+
+// ==========================================
+// --- PREMIUM DUAL DARK / LIGHT SYSTEM ---
+// ==========================================
+
+body.theme-dark, .dark-theme {
+  background-color: var(--bg-light) !important;
+  color: var(--text-medium) !important;
+
+  // Overriding design tokens globally
+  --primary: #2ab3b3;
+  --primary-light: #03989f;
+  --primary-dark: #008888;
+  --secondary: #004347;
+  --accent: #068a9e;
+  --accent-light: #2c7580;
+  --danger: #F44336;
+  --warning: #FF9800;
+  --text-dark: #FFFFFF;
+  --text-medium: #E0E0E0;
+  --text-light: #B0B0B0;
+  --border: #424242;
+  --bg-light: #121212;
+  --bg-white: #1E1E1E;
+  --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -1px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.6), 0 4px 6px -2px rgba(0, 0, 0, 0.5);
+
+  // Global override for HTML headings & elements with bootstrap dark color utilities
+  .text-dark, 
+  h1.text-dark, 
+  h2.text-dark, 
+  h3.text-dark, 
+  h4.text-dark, 
+  h5.text-dark, 
+  h6.text-dark, 
+  .modal-title,
+  .accordion-button:not(.collapsed) {
+    color: var(--text-dark) !important;
+  }
+
+  .text-secondary {
+    color: var(--text-medium) !important;
+  }
+
+  .text-muted {
+    color: var(--text-light) !important;
+  }
+
+  // Cards adapt beautifully
+  .card {
+    background-color: var(--bg-white) !important;
+    border: 1px solid var(--border) !important;
+    box-shadow: var(--shadow) !important;
+  }
+
+  .card-premium {
+    background: var(--bg-white) !important;
+    border-color: var(--border) !important;
+    box-shadow: var(--shadow-lg) !important;
+
+    .card-header-premium {
+      background: linear-gradient(90deg, var(--bg-light) 0%, rgba(0,0,0,0.6) 100%) !important;
+      border-bottom: 1px solid var(--border) !important;
+      color: var(--primary) !important;
+    }
+  }
+
+  // Accordions and collapse FAQs
+  .accordion-item {
+    background-color: transparent !important;
+    border-color: var(--border) !important;
+  }
+
+  .accordion-button {
+    background-color: var(--bg-light) !important;
+    color: var(--text-medium) !important;
+    border: 1px solid var(--border) !important;
+
+    &::after {
+      filter: invert(1) grayscale(1) brightness(2) !important;
+    }
+
+    &:not(.collapsed) {
+      background-color: var(--primary-dark) !important;
+      color: var(--text-dark) !important;
+    }
+  }
+
+  .accordion-body {
+    background-color: var(--bg-white) !important;
+    color: var(--text-medium) !important;
+    border: 1px solid var(--border) !important;
+    border-top: none !important;
+  }
+
+  // Modals & Backdrops
+  .modal-content {
+    background-color: var(--bg-white) !important;
+    color: var(--text-medium) !important;
+    border: 1px solid var(--border) !important;
+    box-shadow: var(--shadow-lg) !important;
+  }
+
+  .modal-header, .modal-footer {
+    border-color: var(--border) !important;
+  }
+
+  .modal-backdrop {
+    background-color: var(--bg-light) !important;
+    opacity: 0.75 !important;
+  }
+
+  // Inputs, Forms & Select Boxes
+  .form-control, .form-select {
+    background-color: var(--bg-light) !important;
+    border-color: var(--border) !important;
+    color: var(--text-dark) !important;
+
+    &:focus {
+      background-color: var(--bg-light) !important;
+      border-color: var(--primary) !important;
+      color: var(--text-dark) !important;
+      box-shadow: 0 0 12px rgba(0, 0, 0, 0.2) !important;
+    }
+
+    &::placeholder {
+      color: var(--text-light) !important;
+    }
+
+    &:disabled {
+      background-color: var(--bg-light) !important;
+      border-color: var(--border) !important;
+      color: var(--text-light) !important;
+    }
+  }
+
+  .form-check-input {
+    background-color: var(--bg-light) !important;
+    border-color: var(--border) !important;
+
+    &:checked {
+      background-color: var(--primary) !important;
+      border-color: var(--primary) !important;
+    }
+    
+    &:focus {
+      border-color: var(--primary) !important;
+      box-shadow: 0 0 0 0.25rem rgba(42, 179, 179, 0.25) !important;
+    }
+  }
+
+  .input-group-text {
+    background-color: var(--bg-light) !important;
+    border-color: var(--border) !important;
+    color: var(--text-medium) !important;
+  }
+
+  // Settings & Danger Zone elements
+  .bg-light {
+    background-color: var(--bg-light) !important;
+    color: var(--text-medium) !important;
+    border-color: var(--border) !important;
+  }
+
+  // Dynamic table background and grid overrides
+  .table {
+    --bs-table-bg: transparent !important;
+    background-color: transparent !important;
+    color: var(--text-dark) !important;
+
+    thead, tbody, tfoot, tr, td, th {
+      background-color: transparent !important;
+      color: var(--text-dark) !important;
+      border-color: var(--border) !important;
+    }
+
+    th {
+      color: var(--text-medium) !important;
+    }
+  }
+
+  // Dropdowns (Navbar)
+  .dropdown-menu {
+    background-color: var(--bg-white) !important;
+    border: 1px solid var(--border) !important;
+    box-shadow: var(--shadow-lg) !important;
+
+    .dropdown-item {
+      color: var(--text-medium) !important;
+      
+      &:hover {
+        background-color: var(--primary-dark) !important;
+        color: var(--text-dark) !important;
+      }
+    }
+  }
+
+  // Action / remove credentials button overrides
+  .btn-outline-teal {
+    background: rgba(0, 0, 0, 0.05) !important;
+    color: var(--primary) !important;
+    border: 1.5px solid rgba(0, 0, 0, 0.3) !important;
+
+    &:hover {
+      background: rgba(0, 0, 0, 0.15) !important;
+      color: var(--primary-light) !important;
+      border-color: var(--primary-light) !important;
+    }
+  }
+
+  // Active pricing tier card button override in dark theme
+  .btn-active-plan {
+    background-color: #2A2A2A !important;
+    color: #E0E0E0 !important;
+    border: 1px solid #424242 !important;
+  }
+
+  // Recommended badge custom color override in dark theme
+  .badge-recommended {
+    background: linear-gradient(135deg, #4f46e5, #3730a3) !important;
+    color: #ffffff !important;
+    border: 1px solid #818cf8 !important;
+    box-shadow: 0 0 10px rgba(99, 102, 241, 0.2) !important;
+  }
+
+  // Custom Glass overlay elements for layouts override in dark theme
+  .bg-dark-slate {
+    background-color: #0d121f !important;
+    border-color: var(--border) !important;
+  }
+}
+
+@import "trading_window.scss";
+

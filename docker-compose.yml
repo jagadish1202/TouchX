@@ -1,0 +1,74 @@
+version: '3.8'
+
+services:
+  # MySQL database container
+  db:
+    image: mysql:8.0
+    container_name: touchx_mysql
+    restart: always
+    environment:
+      MYSQL_DATABASE: touchx
+      MYSQL_ROOT_PASSWORD: password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - touchx_network
+
+  # Redis state-broker cache container
+  redis:
+    image: redis:7.0-alpine
+    container_name: touchx_redis
+    restart: always
+    ports:
+      - "6379:6379"
+    networks:
+      - touchx_network
+
+  # Python FastAPI server
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: touchx_backend
+    restart: always
+    environment:
+      - DATABASE_URL=mysql+asyncmy://root:JaGadish%402111@localhost:3306/touchx
+      - REDIS_URL=redis://redis:6379/0
+      - MASTER_ENCRYPTION_KEY=4153444647484a4b4c4d4e4f505152535455565758595a5b5c5d5e5f60616263
+      - SECRET_KEY=supersecretdevelopmentkeythatsshouldbechangedinproduction1234!
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/workspace
+    depends_on:
+      - db
+      - redis
+    networks:
+      - touchx_network
+
+  # React SPA Frontend (Vite)
+  frontend:
+    image: node:20-alpine
+    container_name: touchx_frontend
+    working_dir: /workspace
+    user: "node"
+    volumes:
+      - .:/workspace
+    ports:
+      - "5173:5173"
+    environment:
+      - NODE_ENV=development
+    command: npm run dev -- --host 0.0.0.0
+    depends_on:
+      - backend
+    networks:
+      - touchx_network
+
+volumes:
+  mysql_data:
+
+networks:
+  touchx_network:
+    driver: bridge
