@@ -1,18 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../utils/api';
-import { 
-  getClosingOptionLtp, 
-  getClosingStrikesList, 
-  getDeterministicValue, 
-  getClosingTimeValues 
+import {
+  getClosingOptionLtp,
+  getClosingStrikesList,
+  getDeterministicValue,
+  getClosingTimeValues
 } from '../../utils/market';
 
-function OptionChain({ 
-  symbol = 'SENSEX', 
-  activeBroker = null, 
-  parentExpiry = null, 
-  parentExpiries = [] 
+function OptionChain({
+  symbol = 'SENSEX',
+  activeBroker = null,
+  parentExpiry = null,
+  parentExpiries = []
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [optionChainData, setOptionChainData] = useState(null);
@@ -32,9 +32,13 @@ function OptionChain({
     }
   }, [parentExpiry, parentExpiries]);
 
-  const isDhanActive = activeBroker && 
-                        activeBroker.brokerName?.toLowerCase() === 'dhan' && 
-                        activeBroker.status === 'active';
+  const isDhanActive = activeBroker &&
+    (activeBroker.brokerName?.toLowerCase() === 'dhan' ||
+      activeBroker.brokerName?.toLowerCase() === 'mock' ||
+      activeBroker.access_token === 'mock' ||
+      !activeBroker.access_token ||
+      activeBroker.access_token.length < 10) &&
+    activeBroker.status === 'active';
 
   // Fetch expiries list dynamically from backend if Dhan is connected (and parent list is empty)
   useEffect(() => {
@@ -245,10 +249,10 @@ function OptionChain({
                             ₹{row.ceLtp?.toFixed(2) || '0.00'}
                           </td>
                           <td className="fw-bold"
-                              style={{
-                                backgroundColor: row.strike === processedData.atMoneyStrike ? 'rgba(12, 169, 117, 0.2)' : 'var(--bg-soft)',
-                                color: 'var(--text)'
-                              }}
+                            style={{
+                              backgroundColor: row.strike === processedData.atMoneyStrike ? 'rgba(12, 169, 117, 0.2)' : 'var(--bg-soft)',
+                              color: 'var(--text)'
+                            }}
                           >
                             {row.strike}
                           </td>

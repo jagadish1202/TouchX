@@ -5,6 +5,7 @@ import uvicorn
 import asyncio
 
 from app.core.config import settings
+from app.api.v1 import paper_trading
 from app.db.session import engine, Base
 from app.api.v1 import auth, brokers, trading, subscriptions, ws
 from app.services.dhan_instruments import DhanInstrumentManager
@@ -63,6 +64,11 @@ app.add_middleware(
 )
 
 # --- Register Modular Routers ---
+app.include_router(
+    paper_trading.router,
+    prefix="/api/v1/trading",
+    tags=["Paper Trading"]
+)
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["auth"])
 app.include_router(brokers.router, prefix="/api/v1/brokers", tags=["brokers"])
 app.include_router(trading.router, prefix="/api/v1/trading", tags=["trading"])

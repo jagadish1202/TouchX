@@ -278,6 +278,12 @@ async def websocket_endpoint(
                             symbol = "SENSEX"
                         elif sec_id == "52":
                             symbol = "BANKEX"
+                        else:
+                            from app.services.broker_gateway import DHAN_SECURITY_ID_CACHE
+                            for cached_symbol, cached_sec_id in DHAN_SECURITY_ID_CACHE.items():
+                                if str(cached_sec_id) == sec_id:
+                                    symbol = cached_symbol
+                                    break
 
                         if is_sub:
                             await ws_manager.subscribe(

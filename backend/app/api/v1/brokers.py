@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, status, HTTPException
 from pydantic import BaseModel
 from typing import Optional, List
 import httpx
+import asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
@@ -397,7 +398,6 @@ def map_symbol_to_dhan_info(symbol: str):
         # Fallback to standard NIFTY
         return 13, "IDX_I"
 
-
 def format_expiry_for_dhan(expiry_str: str) -> str:
     # If the format is already YYYY-MM-DD
     try:
@@ -474,7 +474,7 @@ async def get_market_quote(
         import logging
         logging.warning(f"Redis lookup failed for quote, falling back: {str(e)}")
 
-    # If token is not set at all, return a service unavailable error
+    # If token is not set at all, return a simulated mock price for paper trading
     is_mock = (
         not broker.access_token
         or "mock" in broker.access_token.lower()
@@ -482,10 +482,40 @@ async def get_market_quote(
     )
 
     if is_mock:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="No valid broker token configured. Please reconnect your Dhan account to view live market data.",
-        )
+        import random
+        import time
+        # Generate a deterministic but slightly varying mock price for the index
+        mock_base_prices = {
+            "NIFTY": 24500.0,
+            "BANKNIFTY": 52000.0,
+            "FINNIFTY": 23500.0,
+            "MIDCPNIFTY": 11000.0,
+            "SENSEX": 81000.0,
+            "BANKEX": 57000.0,
+        }
+        sym_upper = symbol.upper().replace(" ", "").replace("-", "")
+        base = mock_base_prices.get(sym_upper, 24500.0)
+        # Small deterministic variation based on current minute so it changes slowly
+        seed = int(time.time() / 60) % 1000
+        variation = (seed % 200 - 100) * 0.5  # ±50 pts variation
+        mock_price = round(base + variation, 2)
+        mock_high = round(mock_price * 1.005, 2)
+        mock_low = round(mock_price * 0.995, 2)
+        mock_payload = {
+            "success": True,
+            "last_price": mock_price,
+            "change": round(variation, 2),
+            "symbol": symbol,
+            "exchange": exchange,
+            "ohlc": {
+                "open": round(base, 2),
+                "high": mock_high,
+                "low": mock_low,
+                "close": round(base, 2),
+            },
+        }
+        set_cached_data(cache_key, mock_payload)
+        return mock_payload
 
     try:
         scrip_id, segment = map_symbol_to_dhan_info(symbol)
@@ -542,6 +572,390 @@ async def get_market_quote(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=f"Market data unavailable. Dhan token may be expired. Please reconnect your broker account.",
         )
+
+
+@router.get("/{broker_id}/charts/historical/{symbol}")
+async def get_historical_candles(
+    broker_id: str,
+    symbol: str,
+    interval: str = "1D",
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Fetch historical daily or intraday candlestick data for a symbol (index) with mock fallback and range/timeframe switching support."""
+    result = await db.execute(
+        select(Broker).filter(Broker.id == broker_id, Broker.user_id == current_user.id)
+    )
+    broker = result.scalars().first()
+    if not broker:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Broker not found or does not belong to this account.",
+        )
+
+    is_intraday = interval in ("3min", "5min", "10min", "1hour")
+    interval_minutes = {
+        "3min": 3,
+        "5min": 5,
+        "10min": 10,
+        "1hour": 60
+    }
+
+    # Determine calendar days to fetch based on interval
+    if is_intraday:
+        days_to_fetch = 5
+    else:
+        days_to_fetch = 60
+        if interval == "1W":
+            days_to_fetch = 365  # 1 year of daily candles -> ~52 weekly candles
+        elif interval == "1M":
+            days_to_fetch = 1095  # 3 years of daily candles -> ~36 monthly candles
+        elif interval == "1Y":
+            days_to_fetch = 3650  # 10 years of daily candles -> 10 yearly candles
+
+    def resample_candles(candles_list, target_interval):
+        if target_interval == "1D" or not candles_list:
+            return candles_list
+
+        from datetime import datetime as dt_cls, timedelta
+        grouped = {}
+        
+        for c in candles_list:
+            try:
+                dt_obj = dt_cls.strptime(c["time"], "%Y-%m-%d")
+            except ValueError:
+                continue
+                
+            if target_interval == "1W":
+                # ISO Week Monday grouping
+                year, week, weekday = dt_obj.isocalendar()
+                monday = dt_obj - timedelta(days=weekday - 1)
+                group_key = monday.strftime("%Y-%m-%d")
+            elif target_interval == "1M":
+                # Month start grouping
+                group_key = dt_obj.strftime("%Y-%m-01")
+            elif target_interval == "1Y":
+                # Year start grouping
+                group_key = dt_obj.strftime("%Y-01-01")
+            else:
+                group_key = c["time"]
+                
+            if group_key not in grouped:
+                grouped[group_key] = []
+            grouped[group_key].append(c)
+            
+        resampled_list = []
+        for time_key in sorted(grouped.keys()):
+            group_candles = grouped[time_key]
+            open_val = group_candles[0]["open"]
+            close_val = group_candles[-1]["close"]
+            high_val = max(gc["high"] for gc in group_candles)
+            low_val = min(gc["low"] for gc in group_candles)
+            
+            resampled_list.append({
+                "time": time_key,
+                "open": open_val,
+                "high": high_val,
+                "low": low_val,
+                "close": close_val
+            })
+            
+        return resampled_list
+
+    def resample_intraday_candles(candles_list, minutes: int):
+        if not candles_list or minutes <= 0:
+            return candles_list
+        bin_size = minutes * 60
+        grouped = {}
+        for c in candles_list:
+            ts = c["time"]
+            if isinstance(ts, str):
+                try:
+                    ts = int(float(ts))
+                except ValueError:
+                    continue
+            else:
+                ts = int(ts)
+            
+            bin_time = ts - (ts % bin_size)
+            if bin_time not in grouped:
+                grouped[bin_time] = []
+            grouped[bin_time].append(c)
+            
+        resampled_list = []
+        for time_key in sorted(grouped.keys()):
+            group_candles = grouped[time_key]
+            open_val = group_candles[0]["open"]
+            close_val = group_candles[-1]["close"]
+            high_val = max(gc["high"] for gc in group_candles)
+            low_val = min(gc["low"] for gc in group_candles)
+            
+            resampled_list.append({
+                "time": time_key,
+                "open": open_val,
+                "high": high_val,
+                "low": low_val,
+                "close": close_val
+            })
+        return resampled_list
+
+    is_mock = (
+        not broker.access_token
+        or "mock" in broker.access_token.lower()
+        or len(broker.access_token) < 10
+    )
+
+    if is_mock:
+        import random
+        from datetime import datetime as dt_class, timedelta, timezone
+        
+        # Determine base price for mock data
+        mock_base_prices = {
+            "NIFTY": 24500.0,
+            "BANKNIFTY": 52000.0,
+            "FINNIFTY": 23500.0,
+            "MIDCPNIFTY": 11000.0,
+            "SENSEX": 81000.0,
+            "BANKEX": 57000.0,
+        }
+        sym_upper = symbol.upper().replace(" ", "").replace("-", "")
+        base = mock_base_prices.get(sym_upper, 24500.0)
+
+        if is_intraday:
+            # Generate 3 days of 1-minute candles in IST market hours (9:15 AM - 3:30 PM)
+            candles = []
+            base_price = base
+            ist_now = dt_class.now(timezone.utc) + timedelta(hours=5, minutes=30)
+            
+            for day_offset in range(3, -1, -1):
+                day_dt = ist_now - timedelta(days=day_offset)
+                if day_dt.weekday() >= 5:
+                    continue # Skip weekends
+                
+                for m in range(376): # 9:15 to 15:30 inclusive
+                    current_min_dt = dt_class(day_dt.year, day_dt.month, day_dt.day, 9, 15) + timedelta(minutes=m)
+                    
+                    min_ist_tz = current_min_dt.replace(tzinfo=timezone(timedelta(hours=5, minutes=30)))
+                    if min_ist_tz > ist_now:
+                        break
+                    
+                    open_p = base_price + random.uniform(-5, 5)
+                    close_p = open_p + random.uniform(-6, 6)
+                    high_p = max(open_p, close_p) + random.uniform(0, 3)
+                    low_p = min(open_p, close_p) - random.uniform(0, 3)
+                    
+                    ts_shifted = int(current_min_dt.replace(tzinfo=timezone.utc).timestamp())
+                    
+                    candles.append({
+                        "time": ts_shifted,
+                        "open": round(open_p, 2),
+                        "high": round(high_p, 2),
+                        "low": round(low_p, 2),
+                        "close": round(close_p, 2)
+                    })
+                    base_price = close_p
+            
+            resampled = resample_intraday_candles(candles, interval_minutes[interval])
+            return {"success": True, "data": resampled}
+        else:
+            # Generate calendar days of daily data
+            candles = []
+            base_price = base
+            current_time = dt_class.now(timezone.utc)
+            
+            for i in range(days_to_fetch, 0, -1):
+                date_val = current_time - timedelta(days=i)
+                if date_val.weekday() >= 5:
+                    # Skip weekends
+                    continue
+                
+                open_p = base_price + random.uniform(-150, 150)
+                close_p = open_p + random.uniform(-200, 200)
+                high_p = max(open_p, close_p) + random.uniform(0, 80)
+                low_p = min(open_p, close_p) - random.uniform(0, 80)
+                
+                candles.append({
+                    "time": date_val.strftime("%Y-%m-%d"),
+                    "open": round(open_p, 2),
+                    "high": round(high_p, 2),
+                    "low": round(low_p, 2),
+                    "close": round(close_p, 2)
+                })
+                base_price = close_p
+                
+            resampled = resample_candles(candles, interval)
+            return {"success": True, "data": resampled}
+
+    try:
+        from datetime import datetime as dt_class, timedelta, timezone
+        scrip_id, segment = map_symbol_to_dhan_info(symbol)
+        
+        exchange_segment = "IDX_I" if segment == "IDX_I" else segment
+        instrument_type = "INDEX" if segment == "IDX_I" else "EQUITY"
+        
+        to_date_dt = dt_class.now(timezone.utc)
+        from_date_dt = to_date_dt - timedelta(days=days_to_fetch)
+        
+        headers = {
+            "access-token": broker.access_token,
+            "client-id": broker.client_id,
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+        }
+        client = HttpClient.get_client()
+
+        if is_intraday:
+            url = "https://api.dhan.co/v2/charts/intraday"
+            payload = {
+                "securityId": str(scrip_id),
+                "exchangeSegment": exchange_segment,
+                "instrument": instrument_type,
+                "expiryCode": 0,
+                "oi": False,
+                "interval": "1",
+                "fromDate": from_date_dt.strftime("%Y-%m-%d"),
+                "toDate": to_date_dt.strftime("%Y-%m-%d")
+            }
+            response = await client.post(url, headers=headers, json=payload, timeout=10.0)
+            if response.status_code == 200:
+                res_json = response.json()
+                if all(k in res_json for k in ("open", "high", "low", "close", "timestamp")):
+                    candles = []
+                    opens = res_json["open"]
+                    highs = res_json["high"]
+                    lows = res_json["low"]
+                    closes = res_json["close"]
+                    timestamps = res_json["timestamp"]
+                    
+                    for idx in range(len(timestamps)):
+                        ts = int(timestamps[idx])
+                        # Shift by +5:30 (+19800 seconds) to display IST local time
+                        ts_shifted = ts + 19800
+                        
+                        candles.append({
+                            "time": ts_shifted,
+                            "open": float(opens[idx]),
+                            "high": float(highs[idx]),
+                            "low": float(lows[idx]),
+                            "close": float(closes[idx])
+                        })
+                    resampled = resample_intraday_candles(candles, interval_minutes[interval])
+                    return {"success": True, "data": resampled}
+            raise Exception(f"Dhan intraday charts API error: {response.status_code} - {response.text}")
+        else:
+            url = "https://api.dhan.co/v2/charts/historical"
+            payload = {
+                "securityId": str(scrip_id),
+                "exchangeSegment": exchange_segment,
+                "instrument": instrument_type,
+                "expiryCode": 0,
+                "oi": False,
+                "fromDate": from_date_dt.strftime("%Y-%m-%d"),
+                "toDate": to_date_dt.strftime("%Y-%m-%d")
+            }
+            response = await client.post(url, headers=headers, json=payload, timeout=10.0)
+
+            if response.status_code == 200:
+                res_json = response.json()
+                if all(k in res_json for k in ("open", "high", "low", "close", "timestamp")):
+                    candles = []
+                    opens = res_json["open"]
+                    highs = res_json["high"]
+                    lows = res_json["low"]
+                    closes = res_json["close"]
+                    timestamps = res_json["timestamp"]
+                    
+                    for idx in range(len(timestamps)):
+                        ts = timestamps[idx]
+                        date_str = dt_class.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d")
+                        
+                        candles.append({
+                            "time": date_str,
+                            "open": float(opens[idx]),
+                            "high": float(highs[idx]),
+                            "low": float(lows[idx]),
+                            "close": float(closes[idx])
+                        })
+                    resampled = resample_candles(candles, interval)
+                    return {"success": True, "data": resampled}
+                    
+            raise Exception(f"Dhan charts API error: {response.status_code} - {response.text}")
+
+    except Exception as e:
+        import logging
+        logging.error(f"Failed to fetch Dhan charts for {symbol} (interval={interval}): {str(e)}")
+        
+        # Graceful fallback to mock resampled candles on error
+        import random
+        from datetime import datetime as dt_class, timedelta, timezone
+        mock_base_prices = {
+            "NIFTY": 24500.0,
+            "BANKNIFTY": 52000.0,
+            "FINNIFTY": 23500.0,
+            "MIDCPNIFTY": 11000.0,
+            "SENSEX": 81000.0,
+            "BANKEX": 57000.0,
+        }
+        sym_upper = symbol.upper().replace(" ", "").replace("-", "")
+        base = mock_base_prices.get(sym_upper, 24500.0)
+        
+        if is_intraday:
+            candles = []
+            base_price = base
+            ist_now = dt_class.now(timezone.utc) + timedelta(hours=5, minutes=30)
+            
+            for day_offset in range(3, -1, -1):
+                day_dt = ist_now - timedelta(days=day_offset)
+                if day_dt.weekday() >= 5:
+                    continue
+                
+                for m in range(376):
+                    current_min_dt = dt_class(day_dt.year, day_dt.month, day_dt.day, 9, 15) + timedelta(minutes=m)
+                    min_ist_tz = current_min_dt.replace(tzinfo=timezone(timedelta(hours=5, minutes=30)))
+                    if min_ist_tz > ist_now:
+                        break
+                    
+                    open_p = base_price + random.uniform(-5, 5)
+                    close_p = open_p + random.uniform(-6, 6)
+                    high_p = max(open_p, close_p) + random.uniform(0, 3)
+                    low_p = min(open_p, close_p) - random.uniform(0, 3)
+                    
+                    ts_shifted = int(current_min_dt.replace(tzinfo=timezone.utc).timestamp())
+                    
+                    candles.append({
+                        "time": ts_shifted,
+                        "open": round(open_p, 2),
+                        "high": round(high_p, 2),
+                        "low": round(low_p, 2),
+                        "close": round(close_p, 2)
+                    })
+                    base_price = close_p
+            resampled = resample_intraday_candles(candles, interval_minutes[interval])
+            return {"success": True, "data": resampled}
+        else:
+            candles = []
+            base_price = base
+            current_time = dt_class.now(timezone.utc)
+            
+            for i in range(days_to_fetch, 0, -1):
+                date_val = current_time - timedelta(days=i)
+                if date_val.weekday() >= 5:
+                    continue
+                open_p = base_price + random.uniform(-150, 150)
+                close_p = open_p + random.uniform(-200, 200)
+                high_p = max(open_p, close_p) + random.uniform(0, 80)
+                low_p = min(open_p, close_p) - random.uniform(0, 80)
+                candles.append({
+                    "time": date_val.strftime("%Y-%m-%d"),
+                    "open": round(open_p, 2),
+                    "high": round(high_p, 2),
+                    "low": round(low_p, 2),
+                    "close": round(close_p, 2)
+                })
+                base_price = close_p
+                
+            resampled = resample_candles(candles, interval)
+            return {"success": True, "data": resampled}
 
 
 @router.get("/{broker_id}/live-feed/{exchange}/{symbol}")
@@ -761,7 +1175,6 @@ async def get_market_depth(
         )
         return generate_mock_depth()
 
-
 @router.get("/{broker_id}/option-chain/{underlying_symbol}/expiries")
 async def get_option_chain_expiries(
     broker_id: str,
@@ -804,11 +1217,7 @@ async def get_option_chain_expiries(
         return {"success": True, "data": expiries}
 
     if is_mock:
-        return {
-            "success": False,
-            "data": [],
-            "message": "Real-time expiries not available for mock/inactive broker.",
-        }
+        return generate_mock_expiries()
 
     try:
         scrip_id, segment = map_symbol_to_dhan_info(underlying_symbol)
@@ -884,6 +1293,7 @@ async def get_option_chain(
 
     def generate_mock_option_chain():
         import random
+        from app.services.broker_gateway import DHAN_SECURITY_ID_CACHE
 
         symbol_upper = underlying_symbol.upper()
         base_price = 22500.0
@@ -920,16 +1330,30 @@ async def get_option_chain(
             ce_time = random.uniform(10, 50)
             pe_time = random.uniform(10, 50)
 
+            # Generate unique mock security ID for CE and PE
+            clean_sym = symbol_upper.replace(" ", "").replace("-", "")
+            ce_sec_id = f"999{clean_sym}{strike}1"
+            pe_sec_id = f"999{clean_sym}{strike}2"
+
+            ce_key = f"{symbol_upper} {strike} CE"
+            pe_key = f"{symbol_upper} {strike} PE"
+
+            # Cache them in Dhan warm cache
+            DHAN_SECURITY_ID_CACHE[ce_key] = ce_sec_id
+            DHAN_SECURITY_ID_CACHE[pe_key] = pe_sec_id
+
             oc_list.append(
                 {
                     "strike_price": float(strike),
                     "ce": {
                         "oi": random.randint(1000, 10000),
                         "ltp": round(ce_intrinsic + ce_time, 2),
+                        "security_id": ce_sec_id,
                     },
                     "pe": {
                         "oi": random.randint(1000, 10000),
                         "ltp": round(pe_intrinsic + pe_time, 2),
+                        "security_id": pe_sec_id,
                     },
                 }
             )
@@ -940,11 +1364,7 @@ async def get_option_chain(
         }
 
     if is_mock:
-        return {
-            "success": False,
-            "data": None,
-            "message": "Real-time option chain not available for mock/inactive broker.",
-        }
+        return generate_mock_option_chain()
 
     try:
         scrip_id, segment = map_symbol_to_dhan_info(underlying_symbol)

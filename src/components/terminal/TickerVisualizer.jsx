@@ -1,12 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import useDhanWebSocket from '../../services/DhanWebSocket';
 
-const NOOP_CALLBACK = () => {};
+const NOOP_CALLBACK = () => { };
 
 export default function TickerVisualizer({ selectedSymbol, activeBroker = null }) {
   const isDhanActive = activeBroker &&
-                      activeBroker.brokerName?.toLowerCase() === 'dhan' &&
-                      activeBroker.status === 'active';
+    (activeBroker.brokerName?.toLowerCase() === 'dhan' ||
+      activeBroker.brokerName?.toLowerCase() === 'mock' ||
+      activeBroker.access_token === 'mock' ||
+      !activeBroker.access_token ||
+      activeBroker.access_token.length < 10) &&
+    activeBroker.status === 'active';
 
   const wsSymbols = React.useMemo(() => {
     if (!selectedSymbol) return [];

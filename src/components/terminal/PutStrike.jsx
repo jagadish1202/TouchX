@@ -1,9 +1,11 @@
+
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../utils/api';
 import { isIndianMarketOpen, getDeterministicValue, getClosingOptionLtp, getClosingStrikesList, getClosingTimeValues, getClosingOptionHighLow } from '../../utils/market';
 import RatCalculator from './RatCalculator';
 import RatOrderSetup from './RatOrderSetup';
+import LimitOrderModal from './LimitOrderModal';
 
 function PutStrike({
   symbol = 'SENSEX',
@@ -17,11 +19,13 @@ function PutStrike({
   underlyingHigh = null,
   underlyingLow = null,
   strike = '',
-  onChangeStrike = () => {},
+  onChangeStrike = () => { },
   liveLtp = 0,
   funds = {},
   onPlaceCustomOrder = null,
-  triggerToast = () => {}
+  triggerToast = () => { },
+  orderType = 'ENTRY-ZONE',
+  segment = 'OPTIONS'
 }) {
   const [strikesList, setStrikesList] = useState([]);
   const [ltp, setLtp] = useState(0);
@@ -33,6 +37,8 @@ function PutStrike({
     return saved ? JSON.parse(saved) : null;
   });
   const [isRatOrderModalOpen, setIsRatOrderModalOpen] = useState(false);
+  const [isLimitModalOpen, setIsLimitModalOpen] = useState(false);
+  const [isCenteredLimitOpen, setIsCenteredLimitOpen] = useState(false);
 
   const handlePlaceRatOrder = (settings) => {
     console.log('=== RAT PROTECTED ORDER INITIATED ===', {
@@ -67,7 +73,11 @@ function PutStrike({
   const prevUnderlyingLowRef = useRef(underlyingLow);
 
   const isDhanActive = activeBroker &&
-    activeBroker.brokerName?.toLowerCase() === 'dhan' &&
+    (activeBroker.brokerName?.toLowerCase() === 'dhan' ||
+      activeBroker.brokerName?.toLowerCase() === 'mock' ||
+      activeBroker.access_token === 'mock' ||
+      !activeBroker.access_token ||
+      activeBroker.access_token.length < 10) &&
     activeBroker.status === 'active';
 
   // Store option chain in Ref to prevent high-frequency dependency triggers
@@ -104,7 +114,18 @@ function PutStrike({
     if (optionChain) {
       const ocData = optionChain.oc || [];
       if (ocData.length > 0) {
-        const dynamicStrikes = ocData.map(item => `${item.strike_price} PE`);
+        const underlyingValue = underlyingLtp || optionChain.underlying_value || 0;
+
+        // Find 10 nearest strikes to the running live value (underlyingValue)
+        const sortedByCloseness = [...ocData].sort((a, b) =>
+          Math.abs(a.strike_price - underlyingValue) - Math.abs(b.strike_price - underlyingValue)
+        );
+        const nearest10 = sortedByCloseness.slice(0, 10);
+
+        // Sort ascending by strike price
+        nearest10.sort((a, b) => a.strike_price - b.strike_price);
+
+        const dynamicStrikes = nearest10.map(item => `${item.strike_price} PE`);
         setStrikesList(prev => {
           if (prev && prev.length === dynamicStrikes.length && prev[0] === dynamicStrikes[0]) {
             return prev;
@@ -118,14 +139,14 @@ function PutStrike({
           const underlyingValue = optionChain.underlying_value || underlyingLtp || 0;
           const atmItem = ocData.reduce((prev, curr) => {
             return Math.abs(curr.strike_price - underlyingValue) < Math.abs(prev.strike_price - underlyingValue) ? curr : prev;
-          }, ocData[0]);
+          }, nearest10[0]);
 
           currentStrike = `${atmItem.strike_price} PE`;
           onChangeStrike(currentStrike);
         }
       }
     }
-  }, [symbol, expiry, isDhanActive, optionChain]);
+  }, [symbol, expiry, isDhanActive, optionChain, underlyingLtp]);
 
   // 2. Real-time Price and Depth calculator hook (High Frequency)
   useEffect(() => {
@@ -232,7 +253,7 @@ function PutStrike({
                 margin: 0
               }}
             >
-              <i className="fa-solid fa-shield-halved"></i> <span style={{fontWeight: 'bold'}}>RAT</span>
+              <i className="fa-solid fa-shield-halved"></i> <span style={{ fontWeight: 'bold' }}>RAT</span>
             </button>
           </div>
           <div className="strike-box" style={{ padding: '6px 0 0px 0', flexGrow: 1, minWidth: 0, margin: 0, boxSizing: 'border-box' }}>
@@ -242,12 +263,15 @@ function PutStrike({
               </div>
               <select
                 className="strike-select"
-                value={strike}
-                onChange={(e) => onChangeStrike(e.target.value)}
-                style={{ width: '100%', minHeight: '32px' }}
+                value={segment === 'OPTIONS' ? strike : '-'}
+                onChange={(e) => segment === 'OPTIONS' && onChangeStrike(e.target.value)}
+                disabled={segment !== 'OPTIONS'}
+                style={{ width: '100%', minHeight: '32px', opacity: segment !== 'OPTIONS' ? 0.5 : 1 }}
               >
-                {strikesList.length === 0 ? (
-                  <option value="">No Strike Data</option>
+                {segment !== 'OPTIONS' ? (
+                  <option value="-">-</option>
+                ) : strikesList.length === 0 ? (
+                  <option value="">No Strike</option>
                 ) : (
                   strikesList.map(st => (
                     <option key={st} value={st}>{st}</option>
@@ -256,7 +280,7 @@ function PutStrike({
               </select>
               {/* LTP shown directly below the strike select */}
               <div style={{ textAlign: 'right', fontSize: '14px', fontWeight: '700', color: 'var(--green)', marginTop: '1px', paddingRight: '2px', lineHeight: 1.2 }}>
-                LTP : {ltp > 0 ? `₹${ltp.toFixed(2)}` : '—'}
+                LTP : {segment !== 'OPTIONS' ? '—' : ltp > 0 ? `₹${ltp.toFixed(2)}` : '—'}
               </div>
             </div>
           </div>
@@ -266,9 +290,9 @@ function PutStrike({
         <div className="strike-box put-action-area" style={{ marginTop: '0px' }}>
 
           {/* Vertical LTP Bar (Left Flank for PE) */}
-          <div className="vertical-bar" style={{ marginTop: '35px'}}>
-            <span className="bar-high" style={{ marginRight: '-45px'}}>H: {high > 0 ? high.toFixed(1) : '—'}</span>
-            <div className="bar-line" style={{ marginRight: '-45px'}}>
+          <div className="vertical-bar" style={{ marginTop: '35px' }}>
+            <span className="bar-high" style={{ marginRight: '-45px' }}>H: {high > 0 ? high.toFixed(1) : '—'}</span>
+            <div className="bar-line" style={{ marginRight: '-45px' }}>
               {high > 0 && (
                 <div
                   className="bar-marker"
@@ -276,7 +300,7 @@ function PutStrike({
                 />
               )}
             </div>
-            <span className="bar-low" style={{ marginRight: '-45px'}}>L: {low > 0 ? low.toFixed(1) : '—'}</span>
+            <span className="bar-low" style={{ marginRight: '-45px' }}>L: {low > 0 ? low.toFixed(1) : '—'}</span>
           </div>
 
           <div className="put-buttons">
@@ -284,7 +308,9 @@ function PutStrike({
             {/* Buy Put Action Row */}
             <div className="action-row" style={{ justifyContent: 'flex-end', width: 'max-content', position: 'relative' }}>
               <button className="btn-buy" onClick={() => {
-                if (ratSettings) {
+                if (orderType === 'LIMIT') {
+                  setIsCenteredLimitOpen(true);
+                } else if (ratSettings) {
                   setIsRatOrderModalOpen(true);
                 } else {
                   console.log('PUT BUY BUTTON CLICKED:', { strike, ltp, timestamp: new Date().toISOString() });
@@ -300,8 +326,8 @@ function PutStrike({
                     <div className="side-dropdown-menu show" style={{ display: 'block', zIndex: 1050 }}>
                       <div className="side-dropdown-item" onClick={(e) => {
                         console.log('PUT BUY-LIMIT MENU CLICKED:', { strike, ltp, timestamp: new Date().toISOString() });
-                        onPlaceOrder(strike, 'BUY-LIMIT', ltp);
                         setBuyMenuOpen(false);
+                        setIsCenteredLimitOpen(true);
                       }}>Place Limit Order</div>
                       <div className="side-dropdown-item" onClick={(e) => {
                         console.log('PUT BUY-BASKET MENU CLICKED:', { strike, ltp, timestamp: new Date().toISOString() });
@@ -319,6 +345,23 @@ function PutStrike({
                   ltp={ltp}
                   onClose={() => setIsRatOrderModalOpen(false)}
                   onConfirm={handlePlaceRatOrder}
+                />
+              )}
+              {isLimitModalOpen && (
+                <LimitOrderModal
+                  align="right"
+                  strike={strike}
+                  symbol={symbol}
+                  expiry={expiry}
+                  ltp={ltp}
+                  side="BUY"
+                  onClose={() => setIsLimitModalOpen(false)}
+                  onConfirm={(tradeSide, subType, qty, price) => {
+                    console.log('PUT LIMIT ORDER CONFIRMED:', { strike, tradeSide, subType, qty, price, timestamp: new Date().toISOString() });
+                    onPlaceOrder(strike, tradeSide === 'BUY' ? 'BUY-LIMIT' : 'SELL-LIMIT', price);
+                    triggerToast(`Limit ${tradeSide} order placed at ₹${price} (Qty: ${qty})`, 'success');
+                    setIsLimitModalOpen(false);
+                  }}
                 />
               )}
             </div>
@@ -393,6 +436,23 @@ function PutStrike({
           </div>
         </div>
       )}
+      {isCenteredLimitOpen && (
+        <LimitOrderModal
+          centered
+          strike={strike}
+          symbol={symbol}
+          expiry={expiry}
+          ltp={ltp}
+          side="BUY"
+          onClose={() => setIsCenteredLimitOpen(false)}
+          onConfirm={(tradeSide, subType, qty, price) => {
+            console.log('PUT CENTERED LIMIT ORDER CONFIRMED:', { strike, tradeSide, subType, qty, price, timestamp: new Date().toISOString() });
+            onPlaceOrder(strike, tradeSide === 'BUY' ? 'BUY-LIMIT' : 'SELL-LIMIT', price);
+            triggerToast(`Limit ${tradeSide} order placed at ₹${price} (Qty: ${qty})`, 'success');
+            setIsCenteredLimitOpen(false);
+          }}
+        />
+      )}
     </>
   );
 }
@@ -409,6 +469,8 @@ export default React.memo(PutStrike, (prevProps, nextProps) => {
     prevProps.isOptionChainLoading === nextProps.isOptionChainLoading &&
     JSON.stringify(prevProps.funds) === JSON.stringify(nextProps.funds) &&
     prevProps.optionChain?.underlying_value === nextProps.optionChain?.underlying_value &&
-    prevProps.optionChain?.oc?.length === nextProps.optionChain?.oc?.length
+    prevProps.optionChain?.oc?.length === nextProps.optionChain?.oc?.length &&
+    prevProps.orderType === nextProps.orderType &&
+    prevProps.segment === nextProps.segment
   );
 });

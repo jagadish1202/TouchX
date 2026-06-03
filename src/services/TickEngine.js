@@ -326,7 +326,7 @@ const workerCode = `
       setTimeout(() => {
         flushDirtySymbols();
         animationScheduled = false;
-      }, 16);
+      }, 4);
     }
   }
 
@@ -390,10 +390,10 @@ class TickEngine {
   start(accessToken, clientId, symbols, jwtToken, brokerId, wsUrl) {
     if (!this.worker) {
       this.worker = makeWorker();
-      
+
       this.worker.onmessage = (event) => {
         const { type, payload } = event.data;
-        
+
         if (type === 'STATUS') {
           this.isConnected = payload.isConnected;
           this.broadcast({ type: 'STATUS', isConnected: this.isConnected });

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:prod": "vite build",
     "lint": "eslint .",
     "preview": "vite preview"
   },
@@ -14,6 +15,7 @@
     "@hookform/resolvers": "^5.2.2",
     "axios": "^1.16.1",
     "bootstrap": "^5.3.8",
+    "lightweight-charts": "https://pkg.pr.new/lightweight-charts@master",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "react-hook-form": "^7.76.0",

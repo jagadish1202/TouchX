@@ -15,7 +15,6 @@ from app.services.redis_service import RedisService
 
 router = APIRouter()
 
-
 # --- Pydantic API Models ---
 class OrderPayload(BaseModel):
     broker_id: str

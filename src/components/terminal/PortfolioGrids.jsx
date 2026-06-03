@@ -1,19 +1,19 @@
 import React from 'react';
 
-export default function PortfolioGrids({ 
-  activeTab, 
-  setActiveTab, 
-  positions, 
-  orders, 
-  holdings, 
-  totalPnL 
+export default function PortfolioGrids({
+  activeTab,
+  setActiveTab,
+  positions,
+  orders,
+  holdings,
+  totalPnL
 }) {
   return (
     <div className="card border-0" style={{ backgroundColor: '#ffffff', borderRadius: '16px', boxShadow: '0 4px 15px rgba(0,0,0,0.02)', border: '1px solid #f1f5f9' }}>
       <div className="card-header border-bottom border-light p-0" style={{ backgroundColor: 'transparent' }}>
         <ul className="nav nav-tabs border-0" role="tablist">
           <li className="nav-item">
-            <button 
+            <button
               onClick={() => setActiveTab('POSITIONS')}
               className={`nav-link border-0 fw-semibold rounded-0 py-3 px-4 ${activeTab === 'POSITIONS' ? 'active text-primary border-bottom border-2 border-primary bg-light bg-opacity-25' : 'text-secondary'}`}
               style={{ fontFamily: 'Space Grotesk, sans-serif' }}
@@ -22,7 +22,7 @@ export default function PortfolioGrids({
             </button>
           </li>
           <li className="nav-item">
-            <button 
+            <button
               onClick={() => setActiveTab('ORDERS')}
               className={`nav-link border-0 fw-semibold rounded-0 py-3 px-4 ${activeTab === 'ORDERS' ? 'active text-primary border-bottom border-2 border-primary bg-light bg-opacity-25' : 'text-secondary'}`}
               style={{ fontFamily: 'Space Grotesk, sans-serif' }}
@@ -31,7 +31,7 @@ export default function PortfolioGrids({
             </button>
           </li>
           <li className="nav-item">
-            <button 
+            <button
               onClick={() => setActiveTab('HOLDINGS')}
               className={`nav-link border-0 fw-semibold rounded-0 py-3 px-4 ${activeTab === 'HOLDINGS' ? 'active text-primary border-bottom border-2 border-primary bg-light bg-opacity-25' : 'text-secondary'}`}
               style={{ fontFamily: 'Space Grotesk, sans-serif' }}

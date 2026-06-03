@@ -332,8 +332,8 @@ class MarketDataService:
                         base_prices[sec_id] = bp
 
                     current_price = base_prices[sec_id]
-                    price_change_pct = 0.0
-                    new_price = current_price * (1 + price_change_pct)
+                    price_change_pct = random.uniform(-0.001, 0.001)
+                    new_price = max(1.0, current_price * (1 + price_change_pct))
                     base_prices[sec_id] = new_price
 
                     tick_payload = {

@@ -39,11 +39,11 @@ function Positions({
 
   const paddingVal = portalFontSize <= 12 ? '4px' : portalFontSize >= 15 ? '8px' : '5px';
   const paddingHorizontalVal = portalFontSize <= 12 ? '4px' : portalFontSize >= 15 ? '8px' : '6px';
-  const cellStyle = { 
-    paddingTop: paddingVal, 
-    paddingBottom: paddingVal, 
-    paddingLeft: paddingHorizontalVal, 
-    paddingRight: paddingHorizontalVal 
+  const cellStyle = {
+    paddingTop: paddingVal,
+    paddingBottom: paddingVal,
+    paddingLeft: paddingHorizontalVal,
+    paddingRight: paddingHorizontalVal
   };
 
   return (

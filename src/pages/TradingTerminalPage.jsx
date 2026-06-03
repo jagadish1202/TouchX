@@ -62,7 +62,7 @@ export default function TradingTerminalPage() {
   const [orderType, setOrderType] = useState('ENTRY-PROTECT');
   const [riskProtect, setRiskProtect] = useState('%');
   const [entryZone, setEntryZone] = useState('%');
- 
+
   // Lifted option market states
   const [expiriesList, setExpiriesList] = useState([]);
   const [optionChainData, setOptionChainData] = useState(null);
@@ -121,8 +121,17 @@ export default function TradingTerminalPage() {
   }, [callSecurityId, callStrike, putSecurityId, putStrike, exchange]);
 
   const isDhanActive = selectedBroker &&
-    selectedBroker.brokerName?.toLowerCase() === 'dhan' &&
+    (selectedBroker.brokerName?.toLowerCase() === 'dhan' ||
+      selectedBroker.brokerName?.toLowerCase() === 'mock' ||
+      selectedBroker.access_token === 'mock' ||
+      !selectedBroker.access_token ||
+      selectedBroker.access_token.length < 10) &&
     selectedBroker.status === 'active';
+
+  const isMock = selectedBroker &&
+    (!selectedBroker.access_token ||
+      selectedBroker.access_token.includes('mock') ||
+      selectedBroker.access_token.length < 10);
 
 
   // Dynamic order execution state lists
@@ -133,6 +142,7 @@ export default function TradingTerminalPage() {
   const [funds, setFunds] = useState({ cash: 0, collateral: 0, utilised: 0, available: 0 });
   const [basketOrders, setBasketOrders] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState('POSITIONS');
 
   const fetchTerminalData = React.useCallback(async (options = { orders: true, positions: true, holdings: true, funds: true, basketOrders: true }) => {
     if (!selectedBrokerId) return;
@@ -144,35 +154,35 @@ export default function TradingTerminalPage() {
       const keys = [];
 
       if (options.orders) {
-        promises.push(api.get(`/api/v1/trading/orders?broker_id=${selectedBrokerId}`).catch(err => {
+        promises.push(api.get(`/api/v1/trading/paper/orders?broker_id=${selectedBrokerId}`).catch(err => {
           console.error("Error fetching orders:", err);
           return { success: false, error: err.message };
         }));
         keys.push('orders');
       }
       if (options.positions) {
-        promises.push(api.get(`/api/v1/trading/positions?broker_id=${selectedBrokerId}`).catch(err => {
+        promises.push(api.get(`/api/v1/trading/paper/positions?broker_id=${selectedBrokerId}`).catch(err => {
           console.error("Error fetching positions:", err);
           return { success: false, error: err.message };
         }));
         keys.push('positions');
       }
       if (options.holdings) {
-        promises.push(api.get(`/api/v1/trading/holdings?broker_id=${selectedBrokerId}`).catch(err => {
+        promises.push(api.get(`/api/v1/trading/paper/holdings?broker_id=${selectedBrokerId}`).catch(err => {
           console.error("Error fetching holdings:", err);
           return { success: false, error: err.message };
         }));
         keys.push('holdings');
       }
       if (options.funds) {
-        promises.push(api.get(`/api/v1/trading/funds?broker_id=${selectedBrokerId}`).catch(err => {
+        promises.push(api.get(`/api/v1/trading/paper/funds?broker_id=${selectedBrokerId}`).catch(err => {
           console.error("Error fetching funds:", err);
           return { success: false, error: err.message };
         }));
         keys.push('funds');
       }
       if (options.basketOrders) {
-        promises.push(api.get(`/api/v1/trading/basket-orders`).catch(err => {
+        promises.push(api.get(`/api/v1/trading/paper/basket-orders`).catch(err => {
           console.error("Error fetching basket orders:", err);
           return { success: false, error: err.message };
         }));
@@ -184,6 +194,9 @@ export default function TradingTerminalPage() {
       keys.forEach((key, idx) => {
         resMap[key] = results[idx];
       });
+      console.log("PAPER ORDERS RESPONSE:", resMap.orders);
+      console.log("PAPER POSITIONS RESPONSE:", resMap.positions);
+      console.log("PAPER FUNDS RESPONSE:", resMap.funds);
 
       if (options.orders && resMap.orders && resMap.orders.success) {
         console.log('FETCH ORDERS SUCCESS:', resMap.orders.orders.length, 'orders');
@@ -391,7 +404,7 @@ export default function TradingTerminalPage() {
       );
       const wsHostClean = wsHost.replace(/^wss?:\/\//, '');
       const wsUrl = `${isSecure ? 'wss' : 'ws'}://${wsHostClean}/api/v1/trading/ws?token=${encodeURIComponent(jwtToken || '')}&broker_id=${encodeURIComponent(selectedBrokerId)}`;
-      
+
       tickEngineInstance.start(
         selectedBroker.access_token || '',
         selectedBroker.client_id || '',
@@ -428,7 +441,7 @@ export default function TradingTerminalPage() {
       'BANKEX': '52'
     };
     const secId = securityIdMap[symbolUpper] || '13';
-    
+
     const list = [{
       symbol: wsSymbol,
       exchange: exchangeSegment,
@@ -533,6 +546,21 @@ export default function TradingTerminalPage() {
     return { realizedPnl, unrealizedPnl, pnl: totalPnl, dayPnl: totalPnl, currentMTM: totalPnl };
   };
 
+  // Pre-compute index security ID to optimize the TICK_BATCH hot path loop
+  const indexSecId = React.useMemo(() => {
+    const wsSymbol = symbol === 'SENSEX' ? 'SENSEX' : symbol;
+    const symbolUpper = wsSymbol.toUpperCase().replace(/\s+/g, '');
+    const securityIdMap = {
+      'NIFTY': '13',
+      'BANKNIFTY': '25',
+      'FINNIFTY': '27',
+      'MIDCPNIFTY': '28',
+      'SENSEX': '51',
+      'BANKEX': '52'
+    };
+    return securityIdMap[symbolUpper] || '13';
+  }, [symbol]);
+
   // Subscribe to throttled price/position batches from the background worker thread
   useEffect(() => {
     if (!isDhanActive) return;
@@ -540,6 +568,14 @@ export default function TradingTerminalPage() {
     const unsubscribe = tickEngineInstance.subscribe((msg) => {
       if (msg.type === 'TICK_BATCH') {
         const { prices, positions: updatedPositions } = msg;
+
+        // Convert updatedPositions array to a lookup map for O(1) matching in the loop
+        const updatedPositionsMap = {};
+        if (updatedPositions && updatedPositions.length > 0) {
+          updatedPositions.forEach(up => {
+            updatedPositionsMap[up.id] = up;
+          });
+        }
 
         // 1. Decoupled update to positions state (both active and closed positions)
         setPositions(prev => {
@@ -549,7 +585,7 @@ export default function TradingTerminalPage() {
             const livePrice = prices[secId];
             const isClosed = !p.qty || Number(p.qty) === 0;
             // For open positions: try to find worker-computed P&L match first
-            const match = !isClosed && updatedPositions ? updatedPositions.find(up => up.id === p.id) : null;
+            const match = !isClosed ? updatedPositionsMap[p.id] : null;
 
             if (livePrice !== undefined && livePrice !== p.currentPrice) {
               hasChanged = true;
@@ -587,21 +623,8 @@ export default function TradingTerminalPage() {
         });
 
         // 2. Update underlying index LTP (only when market is open to avoid mock generators overriding real closing values)
-        if (isIndianMarketOpen()) {
-          const wsSymbol = symbol === 'SENSEX' ? 'SENSEX' : symbol;
-          const symbolUpper = wsSymbol.toUpperCase().replace(/\s+/g, '');
-          const securityIdMap = {
-            'NIFTY': '13',
-            'BANKNIFTY': '25',
-            'FINNIFTY': '27',
-            'MIDCPNIFTY': '28',
-            'SENSEX': '51',
-            'BANKEX': '52'
-          };
-          const indexSecId = securityIdMap[symbolUpper] || '13';
-          if (prices[indexSecId]) {
-            setIndexLtp(prices[indexSecId]);
-          }
+        if (isIndianMarketOpen() && prices[indexSecId]) {
+          setIndexLtp(prices[indexSecId]);
         }
 
         // 3. Update active Call strike LTP
@@ -619,7 +642,7 @@ export default function TradingTerminalPage() {
     return () => {
       unsubscribe();
     };
-  }, [isDhanActive, symbol, callSecurityId, putSecurityId]);
+  }, [isDhanActive, symbol, callSecurityId, putSecurityId, indexSecId]);
 
   // Trigger quick toast alert
   const triggerToast = (message, type = 'success') => {
@@ -678,7 +701,31 @@ export default function TradingTerminalPage() {
       };
 
       console.log('Placing order with payload:', JSON.stringify(payload, null, 2));
-      const res = await api.post('/api/v1/trading/order', payload);
+
+      // Resolve security ID for this strike
+      let targetSecurityId = "";
+      if (optionChainData && optionChainData.oc) {
+        const parsedStrike = parseFloat(strikeName.split(' ')[0]);
+        const matched = optionChainData.oc.find(item => item.strike_price === parsedStrike);
+        if (matched) {
+          const isCall = strikeName.toUpperCase().includes('CE');
+          targetSecurityId = isCall ? (matched.ce?.security_id || "") : (matched.pe?.security_id || "");
+        }
+      }
+
+      let res;
+      if (isMock) {
+        res = await api.post('/api/v1/trading/paper/order', {
+          symbol: strikeName,
+          side: type,
+          qty: parseInt(qty),
+          price: strikePrice,
+          security_id: targetSecurityId
+        });
+      } else {
+        res = await api.post('/api/v1/trading/order', payload);
+      }
+
       if (res && res.success) {
         triggerToast(`Order submitted: BUY ${orderQty} of ${symbol} ${strikeName} via ${brokerLabel}`, 'success');
         console.log('Order placed successfully:', res);
@@ -717,7 +764,19 @@ export default function TradingTerminalPage() {
         trigger_price: 0.0
       };
 
-      const res = await api.post('/api/v1/trading/order', payload);
+      let res;
+      if (isMock) {
+        res = await api.post('/api/v1/trading/paper/order', {
+          symbol: targetPos.symbol,
+          side: targetPos.type || 'BUY',
+          qty: orderQty,
+          price: targetPos.currentPrice || 100.0,
+          security_id: targetPos.securityId || ""
+        });
+      } else {
+        res = await api.post('/api/v1/trading/order', payload);
+      }
+
       if (res && res.success) {
         triggerToast(`Added ${orderQty} Qty to ${targetPos.symbol} position via ${brokerLabel}`, 'success');
         await fetchTerminalData();
@@ -757,7 +816,31 @@ export default function TradingTerminalPage() {
       };
 
       console.log('Placing custom order with payload:', JSON.stringify(payload, null, 2));
-      const res = await api.post('/api/v1/trading/order', payload);
+
+      // Resolve security ID for customSymbol
+      let targetSecurityId = "";
+      if (optionChainData && optionChainData.oc) {
+        const parsedStrike = parseFloat(customSymbol.split(' ')[0]);
+        const matched = optionChainData.oc.find(item => item.strike_price === parsedStrike);
+        if (matched) {
+          const isCall = customSymbol.toUpperCase().includes('CE');
+          targetSecurityId = isCall ? (matched.ce?.security_id || "") : (matched.pe?.security_id || "");
+        }
+      }
+
+      let res;
+      if (isMock) {
+        res = await api.post('/api/v1/trading/paper/order', {
+          symbol: customSymbol,
+          side: transactionType,
+          qty: parsedQty,
+          price: parseFloat(limitPrice) || 100.0,
+          security_id: targetSecurityId
+        });
+      } else {
+        res = await api.post('/api/v1/trading/order', payload);
+      }
+
       if (res && res.success) {
         triggerToast(`Order submitted: ${transactionType} ${parsedQty} of ${customSymbol} via ${brokerLabel}`, 'success');
         await fetchTerminalData();
@@ -773,7 +856,14 @@ export default function TradingTerminalPage() {
   // 3. EXIT specific Position Row
   const handleExitPosition = React.useCallback(async (positionId, positionSymbol) => {
     try {
-      const res = await api.delete(`/api/v1/trading/positions/${positionId}`);
+      let res;
+      if (isMock) {
+        res = await api.post('/api/v1/trading/paper/exit-position', {
+          symbol: positionSymbol
+        });
+      } else {
+        res = await api.delete(`/api/v1/trading/positions/${positionId}`);
+      }
       if (res && res.success) {
         triggerToast(`Position closed: ${positionSymbol}`, 'info');
         await fetchTerminalData();
@@ -797,7 +887,12 @@ export default function TradingTerminalPage() {
       return;
     }
     try {
-      const res = await api.post(`/api/v1/trading/positions/exit-all?broker_id=${selectedBrokerId}`);
+      let res;
+      if (isMock) {
+        res = await api.post('/api/v1/trading/paper/exit-all');
+      } else {
+        res = await api.post(`/api/v1/trading/positions/exit-all?broker_id=${selectedBrokerId}`);
+      }
       if (res && res.success) {
         triggerToast('All open options positions squared off successfully.', 'danger');
         await fetchTerminalData();
@@ -817,7 +912,12 @@ export default function TradingTerminalPage() {
       return;
     }
     try {
-      const res = await api.post(`/api/v1/trading/orders/cancel-all?broker_id=${selectedBrokerId}`);
+      let res;
+      if (isMock) {
+        res = await api.post('/api/v1/trading/paper/cancel-all');
+      } else {
+        res = await api.post(`/api/v1/trading/orders/cancel-all?broker_id=${selectedBrokerId}`);
+      }
       if (res && res.success) {
         triggerToast('All pending open orders cancelled.', 'info');
         await fetchTerminalData();
@@ -831,7 +931,7 @@ export default function TradingTerminalPage() {
   }, [selectedBrokerId, fetchTerminalData]);
 
   // Basket order actions
-  const handleCreateBasket = async (basketPayload) => {
+  const handleCreateBasket = React.useCallback(async (basketPayload) => {
     try {
       const res = await api.post('/api/v1/trading/basket-orders', basketPayload);
       if (res && res.success) {
@@ -849,9 +949,9 @@ export default function TradingTerminalPage() {
       triggerToast(err.message || 'Error saving basket order', 'danger');
       return false;
     }
-  };
+  }, []);
 
-  const handleDeleteBasket = async (basketId) => {
+  const handleDeleteBasket = React.useCallback(async (basketId) => {
     try {
       const res = await api.delete(`/api/v1/trading/basket-orders/${basketId}`);
       if (res && res.success) {
@@ -866,9 +966,9 @@ export default function TradingTerminalPage() {
       console.error("Error deleting basket:", err);
       triggerToast(err.message || 'Error deleting basket order', 'danger');
     }
-  };
+  }, []);
 
-  const handleExecuteBasket = async (basketId) => {
+  const handleExecuteBasket = React.useCallback(async (basketId) => {
     if (!selectedBrokerId) {
       triggerToast('Execution failed: No active broker selected.', 'danger');
       return;
@@ -885,7 +985,7 @@ export default function TradingTerminalPage() {
       console.error("Error executing basket:", err);
       triggerToast(err.message || 'Error executing basket order', 'danger');
     }
-  };
+  }, [selectedBrokerId, fetchTerminalData]);
 
   // Calculate global cumulative MTM across all positions.
   // Use currentMTM (live tick-computed) when available, else fall back to pos.pnl.
@@ -973,6 +1073,8 @@ export default function TradingTerminalPage() {
               funds={funds}
               onPlaceCustomOrder={handlePlaceCustomOrder}
               triggerToast={triggerToast}
+              orderType={orderType}
+              segment={segment}
             />
           </div>
 
@@ -1015,6 +1117,8 @@ export default function TradingTerminalPage() {
               funds={funds}
               onPlaceCustomOrder={handlePlaceCustomOrder}
               triggerToast={triggerToast}
+              orderType={orderType}
+              segment={segment}
             />
           </div>
         </div>
@@ -1037,6 +1141,8 @@ export default function TradingTerminalPage() {
           symbol={symbol}
           indexLtp={indexLtp}
           onPlaceCustomOrder={handlePlaceCustomOrder}
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
         />
 
         {/* BOTTOM NOTES & DISCLAIMER */}

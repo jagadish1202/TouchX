@@ -23,10 +23,10 @@ function TabsPortal({
   onRefresh = () => { },
   symbol = 'NIFTY',
   indexLtp = 0,
-  onPlaceCustomOrder = null
+  onPlaceCustomOrder = null,
+  activeTab,
+  setActiveTab
 }) {
-  const [activeTab, setActiveTab] = useState('POSITIONS');
-
   // Calculate dynamic Net Qty values from actual live positions
   const netBuyQty = positions.filter(p => p.type === 'BUY').reduce((sum, p) => sum + p.qty, 0);
 
@@ -138,11 +138,11 @@ function TabsPortal({
           />
         )}
         {activeTab === 'RISK' && (
-          <RiskAssist 
-            funds={funds} 
-            symbol={symbol} 
-            initialEntryPrice={indexLtp} 
-            onPlaceOrder={onPlaceCustomOrder} 
+          <RiskAssist
+            funds={funds}
+            symbol={symbol}
+            initialEntryPrice={indexLtp}
+            onPlaceOrder={onPlaceCustomOrder}
           />
         )}
       </div>
@@ -150,4 +150,18 @@ function TabsPortal({
   );
 }
 
-export default React.memo(TabsPortal);
+export default React.memo(TabsPortal, (prevProps, nextProps) => {
+  const isRiskActive = nextProps.activeTab === 'RISK';
+
+  return (
+    prevProps.activeTab === nextProps.activeTab &&
+    prevProps.orders === nextProps.orders &&
+    prevProps.trades === nextProps.trades &&
+    prevProps.positions === nextProps.positions &&
+    prevProps.holdings === nextProps.holdings &&
+    prevProps.funds === nextProps.funds &&
+    prevProps.basketOrders === nextProps.basketOrders &&
+    prevProps.symbol === nextProps.symbol &&
+    (!isRiskActive || prevProps.indexLtp === nextProps.indexLtp)
+  );
+});

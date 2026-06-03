@@ -18,6 +18,7 @@ import ReflexPage from './pages/ReflexPage';
 import SupportPage from './pages/SupportPage';
 import SettingsPage from './pages/SettingsPage';
 import DhanCallbackPage from './pages/DhanCallbackPage';
+import ChartPage from './pages/ChartPage';
 
 // Protected Route Guard
 const ProtectedRoute = ({ children }) => {
@@ -35,7 +36,7 @@ function LayoutWrapper({ children }) {
   const isPublic = publicPaths.includes(location.pathname);
 
   // Define routes that shouldn't have container padding (like terminal page for full width look!)
-  const isTerminal = location.pathname === '/terminal';
+  const isTerminal = location.pathname === '/terminal' || location.pathname === '/chart';
 
   React.useEffect(() => {
     const savedTheme = localStorage.getItem('touchx_global_theme') || 'dark';
@@ -117,6 +118,13 @@ function AppRoutes() {
         <Route path="/dhan/callback" element={
           <ProtectedRoute>
             <DhanCallbackPage />
+          </ProtectedRoute>
+        } />
+
+        {/* Dedicated Fullscreen Chart */}
+        <Route path="/chart" element={
+          <ProtectedRoute>
+            <ChartPage />
           </ProtectedRoute>
         } />
 

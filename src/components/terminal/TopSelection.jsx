@@ -44,17 +44,17 @@ function CustomDropdown({ value, options, onChange, placeholder = 'Select...' })
   const displayLabel = selectedOption ? selectedOption.label : (value || placeholder);
 
   return (
-    <div 
-      ref={containerRef} 
-      className="custom-dropdown-container" 
-      style={{ 
-        position: 'relative', 
+    <div
+      ref={containerRef}
+      className="custom-dropdown-container"
+      style={{
+        position: 'relative',
         width: '100%',
         userSelect: 'none'
       }}
     >
-      <div 
-        className="custom-dropdown-trigger" 
+      <div
+        className="custom-dropdown-trigger"
         onClick={() => setIsOpen(!isOpen)}
         style={{
           display: 'flex',
@@ -76,7 +76,7 @@ function CustomDropdown({ value, options, onChange, placeholder = 'Select...' })
       </div>
 
       {isOpen && (
-        <div 
+        <div
           className="custom-dropdown-menu"
           style={{
             position: 'absolute',
@@ -99,7 +99,7 @@ function CustomDropdown({ value, options, onChange, placeholder = 'Select...' })
           {normalizedOptions.map((opt) => {
             const isSelected = opt.value === value;
             return (
-              <div 
+              <div
                 key={opt.value}
                 onClick={() => {
                   onChange(opt.value);
@@ -151,12 +151,12 @@ function TopSelection({
   setSegment,
   product = 'MARGIN',
   setProduct,
-  orderType = 'ENTRY-PROTECT',
+  orderType = 'ENTRY-ZONE',
   setOrderType,
   riskProtect = '%',
   setRiskProtect,
   entryZone = '%',
-  setEntryZone = () => {},
+  setEntryZone = () => { },
   activeBroker = null,
   expiries = []
 }) {
@@ -289,7 +289,7 @@ function TopSelection({
   ];
 
   const orderTypeOptions = [
-    { value: 'ENTRY-PROTECT', label: 'Entry Protect' },
+    { value: 'ENTRY-ZONE', label: 'Entry Zone' },
     { value: 'LIMIT', label: 'Limit' },
     { value: 'SL', label: 'SL' },
     { value: 'SL-M', label: 'SL-M' }
@@ -316,15 +316,15 @@ function TopSelection({
   const expiryOptions = expiries.length === 0 ? [{ value: '', label: 'No Expiry Data' }] : expiries;
 
   return (
-    <section className="top-controls" style={{marginTop: '-3px'}}>
+    <section className="top-controls" style={{ marginTop: '-3px' }}>
       {/* 1. Exchange */}
       <div className="field">
         <label className="field-label">Exchange</label>
         <div className="field-control">
-          <CustomDropdown 
-            value={exchange} 
-            options={exchangesList} 
-            onChange={handleExchangeChange} 
+          <CustomDropdown
+            value={exchange}
+            options={exchangesList}
+            onChange={handleExchangeChange}
           />
         </div>
       </div>
@@ -333,10 +333,10 @@ function TopSelection({
       <div className="field">
         <label className="field-label">Symbol</label>
         <div className="field-control">
-          <CustomDropdown 
-            value={symbol} 
-            options={symbolsList} 
-            onChange={handleSymbolChange} 
+          <CustomDropdown
+            value={symbol}
+            options={symbolsList}
+            onChange={handleSymbolChange}
           />
         </div>
       </div>
@@ -345,10 +345,10 @@ function TopSelection({
       <div className="field">
         <label className="field-label">Expiry Date</label>
         <div className="field-control">
-          <CustomDropdown 
-            value={expiry} 
-            options={expiryOptions} 
-            onChange={setExpiry} 
+          <CustomDropdown
+            value={expiry}
+            options={expiryOptions}
+            onChange={setExpiry}
             placeholder="No Expiry Data"
           />
         </div>
@@ -361,64 +361,64 @@ function TopSelection({
         </label>
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           {/* Custom Increment Box */}
-          <div 
-            style={{ 
-              display: 'flex', 
-              alignItems: 'center', 
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
               justifyContent: 'space-between',
-              backgroundColor: 'transparent', 
-              border: 'none', 
-              borderBottom: '1.5px solid var(--border)', 
-              borderRadius: '0px', 
+              backgroundColor: 'transparent',
+              border: 'none',
+              borderBottom: '1.5px solid var(--border)',
+              borderRadius: '0px',
               padding: '2px 0px',
               height: '30px',
               width: '120px',
               boxSizing: 'border-box'
             }}
           >
-            <button 
-              type="button" 
-              onClick={handleMinus} 
-              style={{ 
-                background: 'none', 
-                border: 'none', 
-                padding: 0, 
-                cursor: 'pointer', 
-                color: 'var(--text)', 
-                display: 'flex', 
-                alignItems: 'center' 
+            <button
+              type="button"
+              onClick={handleMinus}
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                cursor: 'pointer',
+                color: 'var(--text)',
+                display: 'flex',
+                alignItems: 'center'
               }}
             >
               <i className="fa-solid fa-circle-minus" style={{ fontSize: '15px' }}></i>
             </button>
-            <input 
-              type="text" 
-              value={tempQty} 
-              onChange={handleInputChange} 
+            <input
+              type="text"
+              value={tempQty}
+              onChange={handleInputChange}
               onBlur={handleInputBlur}
               onKeyDown={handleKeyDown}
-              style={{ 
-                border: 'none', 
-                background: 'transparent', 
-                color: 'var(--text)', 
-                width: '50px', 
-                textAlign: 'center', 
-                fontWeight: 'bold', 
+              style={{
+                border: 'none',
+                background: 'transparent',
+                color: 'var(--text)',
+                width: '50px',
+                textAlign: 'center',
+                fontWeight: 'bold',
                 outline: 'none',
                 fontSize: '13px'
-              }} 
+              }}
             />
-            <button 
-              type="button" 
-              onClick={handlePlus} 
-              style={{ 
-                background: 'none', 
-                border: 'none', 
-                padding: 0, 
-                cursor: 'pointer', 
-                color: 'var(--text)', 
-                display: 'flex', 
-                alignItems: 'center' 
+            <button
+              type="button"
+              onClick={handlePlus}
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                cursor: 'pointer',
+                color: 'var(--text)',
+                display: 'flex',
+                alignItems: 'center'
               }}
             >
               <i className="fa-solid fa-circle-plus" style={{ fontSize: '15px' }}></i>
@@ -427,23 +427,23 @@ function TopSelection({
 
           {/* Preset Options Dropdown Menu */}
           <div style={{ position: 'relative' }}>
-            <button 
-              type="button" 
+            <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 setDropdownOpen(!dropdownOpen);
-              }} 
-              style={{ 
-                backgroundColor: 'transparent', 
-                color: 'var(--text)', 
-                border: 'none', 
-                borderBottom: '1.5px solid var(--border)', 
-                borderRadius: '0px', 
-                padding: '4px 6px', 
-                fontSize: '12px', 
-                fontWeight: 'bold', 
-                display: 'flex', 
-                alignItems: 'center', 
+              }}
+              style={{
+                backgroundColor: 'transparent',
+                color: 'var(--text)',
+                border: 'none',
+                borderBottom: '1.5px solid var(--border)',
+                borderRadius: '0px',
+                padding: '4px 6px',
+                fontSize: '12px',
+                fontWeight: 'bold',
+                display: 'flex',
+                alignItems: 'center',
                 gap: '4px',
                 height: '30px',
                 cursor: 'pointer',
@@ -456,34 +456,34 @@ function TopSelection({
             </button>
 
             {dropdownOpen && (
-              <div 
-                style={{ 
-                  position: 'absolute', 
-                  top: 'calc(100% + 4px)', 
-                  right: 0, 
-                  backgroundColor: 'var(--bg-panel)', 
-                  border: '1.5px solid var(--border)', 
-                  borderRadius: '8px', 
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.15)', 
-                  zIndex: 1000, 
-                  maxHeight: '220px', 
-                  overflowY: 'auto', 
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 'calc(100% + 4px)',
+                  right: 0,
+                  backgroundColor: 'var(--bg-panel)',
+                  border: '1.5px solid var(--border)',
+                  borderRadius: '8px',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+                  zIndex: 1000,
+                  maxHeight: '220px',
+                  overflowY: 'auto',
                   width: '145px',
                   boxSizing: 'border-box'
                 }}
               >
                 {qtyOptions.map(option => (
-                  <div 
-                    key={option.value} 
+                  <div
+                    key={option.value}
                     onClick={() => {
                       setQty(option.value);
                       setTempQty(option.value);
                       setDropdownOpen(false);
-                    }} 
-                    style={{ 
-                      padding: '8px 12px', 
-                      cursor: 'pointer', 
-                      fontSize: '12px', 
+                    }}
+                    style={{
+                      padding: '8px 12px',
+                      cursor: 'pointer',
+                      fontSize: '12px',
                       color: 'var(--text)',
                       borderBottom: '1px solid var(--border)',
                       textAlign: 'left',
@@ -505,10 +505,10 @@ function TopSelection({
       <div className="field">
         <label className="field-label">Segment</label>
         <div className="field-control">
-          <CustomDropdown 
-            value={segment} 
-            options={segmentOptions} 
-            onChange={setSegment} 
+          <CustomDropdown
+            value={segment}
+            options={segmentOptions}
+            onChange={setSegment}
           />
         </div>
       </div>
@@ -517,10 +517,10 @@ function TopSelection({
       <div className="field">
         <label className="field-label">Product</label>
         <div className="field-control">
-          <CustomDropdown 
-            value={product} 
-            options={productOptions} 
-            onChange={setProduct} 
+          <CustomDropdown
+            value={product}
+            options={productOptions}
+            onChange={setProduct}
           />
         </div>
       </div>
@@ -529,10 +529,10 @@ function TopSelection({
       <div className="field">
         <label className="field-label">Order Type</label>
         <div className="field-control">
-          <CustomDropdown 
-            value={orderType} 
-            options={orderTypeOptions} 
-            onChange={setOrderType} 
+          <CustomDropdown
+            value={orderType}
+            options={orderTypeOptions}
+            onChange={setOrderType}
           />
         </div>
       </div>
@@ -541,22 +541,22 @@ function TopSelection({
       <div className="field">
         <label className="field-label">Entry Zone</label>
         <div className="field-control">
-          <CustomDropdown 
-            value={entryZone} 
-            options={entryZoneOptions} 
-            onChange={setEntryZone} 
+          <CustomDropdown
+            value={entryZone}
+            options={entryZoneOptions}
+            onChange={setEntryZone}
           />
         </div>
       </div>
 
       {/* 8. Risk Protect */}
       <div className="field">
-        <label className="field-label">Entry Protection</label>
+        <label className="field-label">Risk Protection</label>
         <div className="field-control">
-          <CustomDropdown 
-            value={riskProtect} 
-            options={riskProtectOptions} 
-            onChange={setRiskProtect} 
+          <CustomDropdown
+            value={riskProtect}
+            options={riskProtectOptions}
+            onChange={setRiskProtect}
           />
         </div>
       </div>
