@@ -1,13 +1,17 @@
 import React from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import TouchXLogo from './TouchXLogo';
 
 export default function Navbar({ toggleSidebar }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const [theme, setTheme] = React.useState(() => localStorage.getItem('touchx_global_theme') || 'light');
+  const [theme, setTheme] = React.useState(() => {
+    const isManuallySet = localStorage.getItem('touchx_theme_manually_set') === 'true';
+    return isManuallySet ? (localStorage.getItem('touchx_global_theme') || 'light') : 'light';
+  });
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
 
   React.useEffect(() => {
@@ -22,6 +26,7 @@ export default function Navbar({ toggleSidebar }) {
   }, [theme]);
 
   const toggleGlobalTheme = () => {
+    localStorage.setItem('touchx_theme_manually_set', 'true');
     setTheme(prev => prev === 'dark' ? 'light' : 'dark');
   };
 
@@ -135,15 +140,17 @@ export default function Navbar({ toggleSidebar }) {
 
         {/* Right Elements: Dark Mode Crescent Moon & Circular NJ Letter Badge */}
         <div className="d-flex align-items-center gap-4">
-          {/* Dark Mode Icon */}
-          <button
-            className="btn p-0 border-0"
-            onClick={toggleGlobalTheme}
-            aria-label="Toggle Dark Mode"
-            style={{ color: theme === 'dark' ? 'var(--primary)' : 'var(--text-dark)' }}
-          >
-            <i className={`fa-solid ${theme === 'dark' ? 'fa-sun text-warning' : 'fa-moon'} fs-5`}></i>
-          </button>
+          {/* Dark Mode Icon (hidden on light-only internal pages) */}
+          {!['/dashboard', '/reflex', '/subscription', '/support', '/settings'].includes(location.pathname) && (
+            <button
+              className="btn p-0 border-0"
+              onClick={toggleGlobalTheme}
+              aria-label="Toggle Dark Mode"
+              style={{ color: theme === 'dark' ? 'var(--primary)' : 'var(--text-dark)', fontSize: '16px' }}
+            >
+              <i className={theme === 'dark' ? 'bi bi-sun text-warning' : 'fa-solid fa-moon'}></i>
+            </button>
+          )}
 
           {/* Circle Profile Badge */}
           {user ? (
@@ -185,6 +192,24 @@ export default function Navbar({ toggleSidebar }) {
                     style={{ fontSize: '14px', color: 'var(--text-dark)' }}
                   >
                     <i className="fa-solid fa-user-gear"></i>Settings
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    className="dropdown-item py-2 d-flex align-items-center gap-2 rounded fw-semibold"
+                    to="/invoices"
+                    style={{ fontSize: '14px', color: 'var(--text-dark)' }}
+                  >
+                    <i className="fa-solid fa-file-invoice"></i>Invoices
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    className="dropdown-item py-2 d-flex align-items-center gap-2 rounded fw-semibold"
+                    to="/auto-trade-history"
+                    style={{ fontSize: '14px', color: 'var(--text-dark)' }}
+                  >
+                    <i className="fa-solid fa-clock-rotate-left"></i>Trade History
                   </Link>
                 </li>
                 <li>

@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 
-function RatCalculator({ 
-  funds = {}, 
-  initialLossPercentage = 1.0, 
-  initialRiskReward = 2, 
-  onClose = () => {} 
+function RatCalculator({
+  funds = {},
+  initialLossPercentage = 1.0,
+  initialRiskReward = 2,
+  onClose = () => { }
 }) {
   // Available Capital derived from funds.
   const hasFundsLoaded = funds && (funds.available !== undefined || funds.cash !== undefined);
@@ -21,11 +21,11 @@ function RatCalculator({
 
   return (
     <div className="pt-0 pb-1 animate__animated animate__fadeIn">
-      <div 
-        className="p-3 d-flex flex-column gap-3" 
-        style={{ 
-          backgroundColor: 'var(--bg)', 
-          border: '1px solid var(--border)', 
+      <div
+        className="p-3 d-flex flex-column gap-3"
+        style={{
+          backgroundColor: 'var(--bg)',
+          border: '1px solid var(--border)',
           borderRadius: '12px',
           boxShadow: 'var(--shadow)',
           width: '100%'
@@ -45,9 +45,9 @@ function RatCalculator({
               </label>
               <select
                 className="form-select fw-semibold"
-                style={{ 
-                  fontSize: '13.5px', 
-                  backgroundColor: 'var(--bg-soft)', 
+                style={{
+                  fontSize: '13.5px',
+                  backgroundColor: 'var(--bg-soft)',
                   border: 'none',
                   borderBottom: '1.5px solid var(--border)',
                   color: 'var(--text)',
@@ -80,9 +80,9 @@ function RatCalculator({
                 <input
                   type="text"
                   className="form-control fw-semibold text-center"
-                  style={{ 
-                    fontSize: '13.5px', 
-                    backgroundColor: 'var(--bg-soft)', 
+                  style={{
+                    fontSize: '13.5px',
+                    backgroundColor: 'var(--bg-soft)',
                     border: '1px dashed var(--border)',
                     color: 'var(--text-muted)',
                     borderTopRightRadius: '8px',
@@ -123,10 +123,10 @@ function RatCalculator({
               >
                 1:{ratio}
                 {ratio === 2 && (
-                  <span 
+                  <span
                     className="position-absolute badge rounded-pill"
                     style={{
-                      top: '-10px',
+                      top: '-5px',
                       left: '50%',
                       transform: 'translate(-50%, -50%)',
                       fontSize: '8px',
@@ -158,7 +158,7 @@ function RatCalculator({
             fontSize: '14px',
             boxShadow: '0 4px 12px rgba(46, 125, 50, 0.25)',
             transition: 'all 0.25s ease',
-            height: '38px'
+            height: '38px',
           }}
         >
           OK

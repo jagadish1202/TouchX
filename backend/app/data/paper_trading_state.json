@@ -1,0 +1,25 @@
+{
+    "user_paper_orders": {
+        "usr_7914ddec": []
+    },
+    "user_paper_positions": {
+        "usr_7914ddec": []
+    },
+    "user_paper_funds": {
+        "usr_7914ddec": {
+            "openingBalance": 3109717.5,
+            "totalBalance": 3109717.5,
+            "usedMargin": 0.0,
+            "available": 3109717.5,
+            "utilizationPercent": 0.0,
+            "realizedPnL": 0.0,
+            "unrealizedPnL": 0.0,
+            "netPnL": 0.0
+        }
+    },
+    "paper_holdings": [],
+    "last_square_off_date": "2026-07-23",
+    "user_last_active_date": {
+        "usr_7914ddec": "2026-07-23"
+    }
+}

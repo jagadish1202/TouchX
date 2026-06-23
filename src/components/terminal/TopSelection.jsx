@@ -1,5 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../utils/api';
+import CustomDropdown from '../common/CustomDropdown';
+import RatButton from './RatButton';
+import BrokerSymbolDropdown from './BrokerSymbolDropdown';
+import FuturesSymbolDropdown from './FuturesSymbolDropdown';
 
 const LOCAL_LOT_SIZES = {
   NIFTY: 65,
@@ -7,136 +11,18 @@ const LOCAL_LOT_SIZES = {
   FINNIFTY: 60,
   MIDCPNIFTY: 120,
   SENSEX: 20,
-  BANKEX: 30
+  BANKEX: 30,
+  CRUDEOIL: 100,
+  GOLD: 100
 };
 
-const DEFAULT_EXCHANGES = ['NSE', 'BSE'];
+const DEFAULT_EXCHANGES = ['NSE', 'BSE', 'MCX'];
 
 const DEFAULT_SYMBOLS = {
   NSE: ['NIFTY', 'BANKNIFTY', 'FINNIFTY', 'MIDCPNIFTY'],
-  BSE: ['SENSEX', 'BANKEX']
+  BSE: ['SENSEX', 'BANKEX'],
+  MCX: ['CRUDEOIL', 'GOLD']
 };
-
-// A beautiful premium styled custom dropdown replacement for native select
-function CustomDropdown({ value, options, onChange, placeholder = 'Select...' }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const containerRef = React.useRef(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleOutsideClick = (e) => {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener('click', handleOutsideClick);
-    return () => document.removeEventListener('click', handleOutsideClick);
-  }, [isOpen]);
-
-  const normalizedOptions = options.map(opt => {
-    if (typeof opt === 'object' && opt !== null) {
-      return opt;
-    }
-    return { value: String(opt), label: String(opt) };
-  });
-
-  const selectedOption = normalizedOptions.find(opt => opt.value === value);
-  const displayLabel = selectedOption ? selectedOption.label : (value || placeholder);
-
-  return (
-    <div
-      ref={containerRef}
-      className="custom-dropdown-container"
-      style={{
-        position: 'relative',
-        width: '100%',
-        userSelect: 'none'
-      }}
-    >
-      <div
-        className="custom-dropdown-trigger"
-        onClick={() => setIsOpen(!isOpen)}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          cursor: 'pointer',
-          width: '100%',
-          height: '24px',
-          color: 'var(--text)',
-          fontSize: '14px',
-          fontWeight: 'normal',
-          boxSizing: 'border-box'
-        }}
-      >
-        <span style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
-          {displayLabel}
-        </span>
-        <span style={{ fontSize: '9px', marginLeft: '6px', opacity: 0.6 }}>▼</span>
-      </div>
-
-      {isOpen && (
-        <div
-          className="custom-dropdown-menu"
-          style={{
-            position: 'absolute',
-            top: 'calc(100% + 6px)',
-            left: '0',
-            backgroundColor: 'var(--bg-panel)',
-            border: '1px solid var(--border)',
-            borderRadius: '6px',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
-            zIndex: 9999,
-            maxHeight: '240px',
-            overflowY: 'auto',
-            minWidth: '100%',
-            width: 'max-content',
-            maxWidth: '220px',
-            boxSizing: 'border-box',
-            padding: '4px 0'
-          }}
-        >
-          {normalizedOptions.map((opt) => {
-            const isSelected = opt.value === value;
-            return (
-              <div
-                key={opt.value}
-                onClick={() => {
-                  onChange(opt.value);
-                  setIsOpen(false);
-                }}
-                className={`custom-dropdown-item ${isSelected ? 'selected' : ''}`}
-                style={{
-                  padding: '6px 12px',
-                  cursor: 'pointer',
-                  fontSize: '13px',
-                  color: isSelected ? 'var(--green)' : 'var(--text)',
-                  backgroundColor: isSelected ? 'var(--bg-soft)' : 'transparent',
-                  textAlign: 'left',
-                  transition: 'all 0.12s ease',
-                  fontWeight: isSelected ? 'bold' : 'normal'
-                }}
-                onMouseEnter={(e) => {
-                  if (!isSelected) {
-                    e.currentTarget.style.backgroundColor = 'var(--bg-soft)';
-                    e.currentTarget.style.color = 'var(--text)';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (!isSelected) {
-                    e.currentTarget.style.backgroundColor = 'transparent';
-                  }
-                }}
-              >
-                {opt.label}
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
 
 function TopSelection({
   exchange = 'NSE',
@@ -155,81 +41,67 @@ function TopSelection({
   setOrderType,
   riskProtect = '%',
   setRiskProtect,
+  riskProtectEnabled = false,
+  setRiskProtectEnabled = () => { },
   entryZone = '%',
   setEntryZone = () => { },
   activeBroker = null,
-  expiries = []
+  expiries = [],
+  lotSize = 65,
+  oneTouch = false,
+  setOneTouch = () => { },
+  callStrike = '',
+  putStrike = '',
+  funds = {},
+  triggerToast = () => { },
+  ratSettingsCall = null,
+  setRatSettingsCall = () => { },
+  ratSettingsPut = null,
+  setRatSettingsPut = () => { }
 }) {
   const exchangesList = DEFAULT_EXCHANGES;
-  const symbolsList = DEFAULT_SYMBOLS[exchange?.toUpperCase().trim()] || DEFAULT_SYMBOLS['NSE'];
-
-  // Dynamic lot size and quantity options fetched from Dhan scrip master via backend
-  const [dynamicQtyOptions, setDynamicQtyOptions] = useState(null);
-  const [dynamicLotSize, setDynamicLotSize] = useState(null);
 
   const [tempQty, setTempQty] = useState(qty);
-  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [qtyMode, setQtyMode] = useState('LOT'); // 'LOT' or 'QTY'
+  const [isFocused, setIsFocused] = useState(false);
+  const [showTooltip, setShowTooltip] = useState(false);
 
   useEffect(() => {
-    setTempQty(qty);
-  }, [qty]);
-
-  useEffect(() => {
-    if (!dropdownOpen) return;
-    const handleOutsideClick = () => setDropdownOpen(false);
-    const t = setTimeout(() => {
-      document.addEventListener('click', handleOutsideClick);
-    }, 10);
-    return () => {
-      clearTimeout(t);
-      document.removeEventListener('click', handleOutsideClick);
-    };
-  }, [dropdownOpen]);
-
-
-  useEffect(() => {
-    let active = true;
-    const fetchQtyOptions = async () => {
-      try {
-        const res = await api.get(`/api/v1/brokers/instruments/qty-options?exchange=${exchange}&symbol=${symbol}`);
-        if (active && res.success && res.qty_options) {
-          setDynamicQtyOptions(res.qty_options);
-          setDynamicLotSize(res.lot_size || 1);
-        }
-      } catch (err) {
-        console.warn('Failed to fetch dynamic quantity options:', err);
+    if (!isFocused) {
+      if (qtyMode === 'LOT') {
+        const lots = Math.max(1, Math.round((parseInt(qty) || lotSize) / lotSize));
+        setTempQty(String(lots));
+      } else {
+        setTempQty(qty);
       }
-    };
-
-    if (exchange && symbol) {
-      fetchQtyOptions();
     }
-    return () => { active = false; };
-  }, [exchange, symbol]);
+  }, [qty, qtyMode, lotSize, isFocused]);
 
-  const lotSize = LOCAL_LOT_SIZES[symbol.toUpperCase()] || dynamicLotSize || 1;
 
-  const lotMultipliers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
-  const fallbackQtyOptions = lotMultipliers.map(mult => ({
-    value: String(mult * lotSize),
-    label: `${mult} Lot${mult > 1 ? 's' : ''} (${mult * lotSize})`
-  }));
-
-  const qtyOptions = fallbackQtyOptions;
 
   const handleInputChange = (e) => {
     setTempQty(e.target.value);
   };
 
   const handleInputBlur = () => {
+    setIsFocused(false);
     let parsed = parseInt(tempQty);
-    if (isNaN(parsed) || parsed < lotSize) {
-      parsed = lotSize;
+    if (qtyMode === 'LOT') {
+      if (isNaN(parsed) || parsed < 1) {
+        parsed = 1;
+      }
+      const newQty = parsed * lotSize;
+      setQty(String(newQty));
+      setTempQty(String(parsed));
     } else {
-      parsed = Math.floor(parsed / lotSize) * lotSize;
+      if (isNaN(parsed) || parsed < lotSize) {
+        parsed = lotSize;
+      } else {
+        parsed = Math.floor(parsed / lotSize) * lotSize;
+      }
+      setQty(String(parsed));
+      setTempQty(String(parsed));
     }
-    setQty(String(parsed));
-    setTempQty(String(parsed));
   };
 
   const handleKeyDown = (e) => {
@@ -239,41 +111,73 @@ function TopSelection({
   };
 
   const handleMinus = () => {
-    let current = parseInt(qty) || lotSize;
-    let nextVal = current - lotSize;
-    if (nextVal < lotSize) nextVal = lotSize;
-    setQty(String(nextVal));
-    setTempQty(String(nextVal));
+    if (qtyMode === 'LOT') {
+      const currentLots = parseInt(tempQty) || 1;
+      const nextLots = Math.max(1, currentLots - 1);
+      const newQty = nextLots * lotSize;
+      setQty(String(newQty));
+      setTempQty(String(nextLots));
+    } else {
+      const currentQty = parseInt(qty) || lotSize;
+      const nextQty = Math.max(lotSize, currentQty - lotSize);
+      setQty(String(nextQty));
+      setTempQty(String(nextQty));
+    }
   };
 
   const handlePlus = () => {
-    let current = parseInt(qty) || 0;
-    let nextVal = current + lotSize;
-    setQty(String(nextVal));
-    setTempQty(String(nextVal));
+    if (qtyMode === 'LOT') {
+      const currentLots = parseInt(tempQty) || 1;
+      const nextLots = currentLots + 1;
+      const newQty = nextLots * lotSize;
+      setQty(String(newQty));
+      setTempQty(String(nextLots));
+    } else {
+      const currentQty = parseInt(qty) || 0;
+      const nextQty = currentQty + lotSize;
+      setQty(String(nextQty));
+      setTempQty(String(nextQty));
+    }
   };
 
-  // Auto-select correct default quantity whenever symbol or dynamic lot size changes
+  // Auto-select correct default quantity whenever lot size changes
   useEffect(() => {
-    const size =
-      LOCAL_LOT_SIZES[symbol.toUpperCase()] ||
-      dynamicLotSize ||
-      1;
-
-    setQty(String(size));
-  }, [symbol, setQty, dynamicLotSize]);
+    const currentQty = parseInt(qty) || 0;
+    if (currentQty === 0 || currentQty % lotSize !== 0) {
+      setQty(String(lotSize));
+    }
+  }, [lotSize, qty, setQty]);
 
   const handleExchangeChange = (newExch) => {
     if (!newExch) return;
     setExchange(newExch);
-    // Coordinated update: change symbol to first matching symbol of new exchange instantly
-    const symbols = DEFAULT_SYMBOLS[newExch?.toUpperCase().trim()] || DEFAULT_SYMBOLS['NSE'];
-    setSymbol(symbols[0]);
+    if (segment !== 'EQ') {
+      // Coordinated update: change symbol to first matching symbol of new exchange instantly
+      const symbols = DEFAULT_SYMBOLS[newExch?.toUpperCase().trim()] || DEFAULT_SYMBOLS['NSE'];
+      setSymbol(symbols[0]);
+    }
+    setExpiry('');
   };
 
   const handleSymbolChange = (val) => {
     if (val) {
       setSymbol(val);
+      setExpiry('');
+    }
+  };
+
+  // Handler for futures dropdown — extract base underlying from full trading symbol
+  const handleFuturesSymbolSelect = (fullSymbol, selectedExchange) => {
+    if (!fullSymbol) return;
+    // Extract underlying, e.g. "NIFTY" from "NIFTY-Jul2026-FUT"
+    const underlying = fullSymbol.split('-')[0].trim();
+    if (underlying) {
+      // Switch exchange if needed (NSE vs BSE vs MCX)
+      if (selectedExchange && selectedExchange !== exchange) {
+        setExchange(selectedExchange);
+      }
+      setSymbol(underlying);
+      setExpiry('');
     }
   };
 
@@ -291,8 +195,7 @@ function TopSelection({
   const orderTypeOptions = [
     { value: 'ENTRY-ZONE', label: 'Entry Zone' },
     { value: 'LIMIT', label: 'Limit' },
-    { value: 'SL', label: 'SL' },
-    { value: 'SL-M', label: 'SL-M' }
+    { value: 'SL', label: 'SL' }
   ];
 
   const entryZoneOptions = [
@@ -313,10 +216,10 @@ function TopSelection({
     { value: '5', label: '5%' }
   ];
 
-  const expiryOptions = expiries.length === 0 ? [{ value: '', label: 'No Expiry Data' }] : expiries;
+  const expiryOptions = expiries.length === 0 ? [{ value: '', label: 'No Expiry' }] : expiries;
 
   return (
-    <section className="top-controls" style={{ marginTop: '-3px' }}>
+    <section className="top-controls" style={{ marginTop: '-9px', position: 'relative', zIndex: 1000 }}>
       {/* 1. Exchange */}
       <div className="field">
         <label className="field-label">Exchange</label>
@@ -329,15 +232,25 @@ function TopSelection({
         </div>
       </div>
 
-      {/* 2. Symbol */}
+      {/* 2. Symbol — switches to FuturesSymbolDropdown when segment is FUTURES */}
       <div className="field">
         <label className="field-label">Symbol</label>
         <div className="field-control">
-          <CustomDropdown
-            value={symbol}
-            options={symbolsList}
-            onChange={handleSymbolChange}
-          />
+          {segment === 'FUTURES' ? (
+            <FuturesSymbolDropdown
+              value={symbol}
+              onChange={handleFuturesSymbolSelect}
+              exchange={exchange}
+            />
+          ) : (
+            <BrokerSymbolDropdown
+              value={symbol}
+              onChange={handleSymbolChange}
+              activeBroker={activeBroker}
+              exchange={exchange}
+              segment={segment}
+            />
+          )}
         </div>
       </div>
 
@@ -349,30 +262,68 @@ function TopSelection({
             value={expiry}
             options={expiryOptions}
             onChange={setExpiry}
-            placeholder="No Expiry Data"
+            placeholder="No Expiry"
           />
         </div>
       </div>
 
       {/* 4. Quantity */}
-      <div className="field quantity-field" style={{ minWidth: '185px' }}>
-        <label className="field-label">
-          Qty (In Lot: {Math.max(1, Math.floor((parseInt(qty) || lotSize) / lotSize))})
-        </label>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+      <div className="field quantity-field" style={{ minWidth: '120px' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'flex-start',
+            alignItems: 'center',
+            gap: '8px',
+            marginBottom: '2px',
+            width: '100%'
+          }}
+        >
+          <span className="field-label" style={{ margin: 0, fontSize: qty.toString().length >= 6 ? '9.5px' : '11px' }}>
+            {qtyMode === 'LOT'
+              ? `Lot (${qty} Qty)`
+              : `Qty (${Math.max(1, Math.round((parseInt(qty) || lotSize) / lotSize))} Lot${Math.max(1, Math.round((parseInt(qty) || lotSize) / lotSize)) > 1 ? 's' : ''})`}
+          </span>
+          <select
+            value={qtyMode}
+            onChange={(e) => setQtyMode(e.target.value)}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--primary)',
+              fontSize: '10px',
+              fontWeight: 'bold',
+              outline: 'none',
+              cursor: 'pointer',
+              textTransform: 'uppercase',
+              padding: '0 4px'
+            }}
+          >
+            <option value="LOT" style={{ backgroundColor: 'var(--bg-panel)', color: 'var(--text)' }}>LOT</option>
+            <option value="QTY" style={{ backgroundColor: 'var(--bg-panel)', color: 'var(--text)' }}>QTY</option>
+          </select>
+        </div>
+        <div
+          className="field-control"
+          style={{
+            display: 'flex',
+            alignItems: 'stretch',
+            padding: 0,
+            boxSizing: 'border-box',
+            overflow: 'hidden',
+            width: '100%',
+            height: '30px'
+          }}
+        >
           {/* Custom Increment Box */}
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              backgroundColor: 'transparent',
-              border: 'none',
-              borderBottom: '1.5px solid var(--border)',
-              borderRadius: '0px',
-              padding: '2px 0px',
-              height: '30px',
-              width: '120px',
+              width: '100%',
+              height: '100%',
+              padding: 0,
               boxSizing: 'border-box'
             }}
           >
@@ -382,30 +333,52 @@ function TopSelection({
               style={{
                 background: 'none',
                 border: 'none',
-                padding: 0,
+                width: '24px',
+                height: '100%',
+                flexShrink: 0,
+                flexGrow: 0,
                 cursor: 'pointer',
                 color: 'var(--text)',
                 display: 'flex',
-                alignItems: 'center'
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: 0.8,
+                transition: 'all 0.15s ease',
+                padding: 0,
+                borderRadius: 0,
+                outline: 'none'
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.opacity = '1';
+                e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.opacity = '0.8';
+                e.currentTarget.style.background = 'none';
               }}
             >
-              <i className="fa-solid fa-circle-minus" style={{ fontSize: '15px' }}></i>
+              <i className="fa-solid fa-minus" style={{ fontSize: '12px' }}></i>
             </button>
             <input
               type="text"
               value={tempQty}
               onChange={handleInputChange}
+              onFocus={() => setIsFocused(true)}
               onBlur={handleInputBlur}
               onKeyDown={handleKeyDown}
               style={{
                 border: 'none',
                 background: 'transparent',
                 color: 'var(--text)',
-                width: '50px',
+                flex: 1,
+                minWidth: 0,
+                height: '100%',
                 textAlign: 'center',
                 fontWeight: 'bold',
                 outline: 'none',
-                fontSize: '13px'
+                fontSize: tempQty.length >= 6 ? '10.5px' : '13px',
+                cursor: 'text',
+                padding: 0
               }}
             />
             <button
@@ -414,89 +387,32 @@ function TopSelection({
               style={{
                 background: 'none',
                 border: 'none',
-                padding: 0,
+                width: '24px',
+                height: '100%',
+                flexShrink: 0,
+                flexGrow: 0,
                 cursor: 'pointer',
                 color: 'var(--text)',
-                display: 'flex',
-                alignItems: 'center'
-              }}
-            >
-              <i className="fa-solid fa-circle-plus" style={{ fontSize: '15px' }}></i>
-            </button>
-          </div>
-
-          {/* Preset Options Dropdown Menu */}
-          <div style={{ position: 'relative' }}>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setDropdownOpen(!dropdownOpen);
-              }}
-              style={{
-                backgroundColor: 'transparent',
-                color: 'var(--text)',
-                border: 'none',
-                borderBottom: '1.5px solid var(--border)',
-                borderRadius: '0px',
-                padding: '4px 6px',
-                fontSize: '12px',
-                fontWeight: 'bold',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '4px',
-                height: '30px',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
+                justifyContent: 'center',
+                opacity: 0.8,
+                transition: 'all 0.15s ease',
+                padding: 0,
+                borderRadius: 0,
+                outline: 'none'
               }}
-              onMouseEnter={(e) => e.currentTarget.style.filter = 'brightness(1.1)'}
-              onMouseLeave={(e) => e.currentTarget.style.filter = 'none'}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.opacity = '1';
+                e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.opacity = '0.8';
+                e.currentTarget.style.background = 'none';
+              }}
             >
-              Qty <span style={{ fontSize: '9px' }}>▼</span>
+              <i className="fa-solid fa-plus" style={{ fontSize: '12px' }}></i>
             </button>
-
-            {dropdownOpen && (
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 'calc(100% + 4px)',
-                  right: 0,
-                  backgroundColor: 'var(--bg-panel)',
-                  border: '1.5px solid var(--border)',
-                  borderRadius: '8px',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-                  zIndex: 1000,
-                  maxHeight: '220px',
-                  overflowY: 'auto',
-                  width: '145px',
-                  boxSizing: 'border-box'
-                }}
-              >
-                {qtyOptions.map(option => (
-                  <div
-                    key={option.value}
-                    onClick={() => {
-                      setQty(option.value);
-                      setTempQty(option.value);
-                      setDropdownOpen(false);
-                    }}
-                    style={{
-                      padding: '8px 12px',
-                      cursor: 'pointer',
-                      fontSize: '12px',
-                      color: 'var(--text)',
-                      borderBottom: '1px solid var(--border)',
-                      textAlign: 'left',
-                      transition: 'background-color 0.15s ease'
-                    }}
-                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-soft)'}
-                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                  >
-                    {option.label}
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
         </div>
       </div>
@@ -538,28 +454,196 @@ function TopSelection({
       </div>
 
       {/* Entry Zone */}
-      <div className="field">
+      <div
+        className="field"
+        style={orderType !== 'ENTRY-ZONE' ? { opacity: 0.6, transition: 'all 0.2s ease' } : { transition: 'all 0.2s ease' }}
+      >
         <label className="field-label">Entry Zone</label>
-        <div className="field-control">
+        <div
+          className="field-control"
+          style={{
+            animation: (orderType === 'ENTRY-ZONE' && entryZone === '%') ? 'entryZoneBlink 1.2s infinite' : 'none'
+          }}
+        >
           <CustomDropdown
             value={entryZone}
             options={entryZoneOptions}
             onChange={setEntryZone}
+            disabled={orderType !== 'ENTRY-ZONE'}
           />
         </div>
+        <style>{`
+          @keyframes entryZoneBlink {
+            0%, 100% {
+              border-color: var(--border);
+              box-shadow: none;
+            }
+            50% {
+              border-color: var(--primary);
+              box-shadow: 0 0 8px var(--primary);
+            }
+          }
+        `}</style>
       </div>
 
       {/* 8. Risk Protect */}
-      <div className="field">
+      <div className="field" style={{ position: 'relative', zIndex: showTooltip ? 99999 : 2 }}>
         <label className="field-label">Risk Protection</label>
-        <div className="field-control">
-          <CustomDropdown
-            value={riskProtect}
-            options={riskProtectOptions}
-            onChange={setRiskProtect}
-          />
+        <div
+          className="field-control"
+          style={{
+            display: 'flex',
+            gap: '8px',
+            alignItems: 'center',
+            borderColor: (riskProtect !== '%' && riskProtectEnabled) ? 'var(--green)' : undefined,
+            transition: 'all 0.2s ease'
+          }}
+        >
+          <div style={{ flex: 1 }}>
+            <CustomDropdown
+              value={riskProtect}
+              options={riskProtectOptions}
+              onChange={setRiskProtect}
+              triggerStyle={{
+                opacity: (riskProtect !== '%' && !riskProtectEnabled) ? 0.6 : 1,
+                transition: 'opacity 0.2s ease'
+              }}
+            />
+          </div>
+          {riskProtect !== '%' && (
+            <div
+              className="d-flex align-items-center gap-1.5"
+              style={{
+                userSelect: 'none',
+                margin: 0,
+                padding: 0,
+                flexShrink: 0,
+                position: 'relative'
+              }}
+            >
+              {/* Toggle Switch */}
+              <div
+                onClick={() => setRiskProtectEnabled(!riskProtectEnabled)}
+                style={{
+                  position: 'relative',
+                  display: 'inline-block',
+                  width: '32px',
+                  height: '18px',
+                  cursor: 'pointer',
+                  backgroundColor: riskProtectEnabled ? 'var(--green)' : 'var(--border)',
+                  transition: 'background-color 0.2s ease, opacity 0.2s ease',
+                  borderRadius: '18px',
+                  border: '1px solid var(--border)',
+                  boxSizing: 'border-box',
+                  opacity: riskProtectEnabled ? 1 : 0.6
+                }}
+              >
+                <div
+                  style={{
+                    position: 'absolute',
+                    height: '12px',
+                    width: '12px',
+                    left: riskProtectEnabled ? '16px' : '2px',
+                    bottom: '2px',
+                    backgroundColor: '#ffffff',
+                    transition: 'left 0.2s ease',
+                    borderRadius: '50%',
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.3)'
+                  }}
+                />
+              </div>
+
+              {/* Toggle Label */}
+              <span
+                onClick={() => setRiskProtectEnabled(!riskProtectEnabled)}
+                style={{
+                  cursor: 'pointer',
+                  fontSize: '10px',
+                  fontWeight: 'bold',
+                  color: riskProtectEnabled ? 'var(--green)' : 'var(--text-muted)',
+                  textTransform: 'uppercase',
+                  lineHeight: 1,
+                  opacity: riskProtectEnabled ? 1 : 0.6,
+                  transition: 'opacity 0.2s ease'
+                }}
+              >
+                {riskProtectEnabled ? 'ON' : 'OFF'}
+              </span>
+
+              {/* Info Icon with Custom Hover Tooltip Explanation */}
+              <div
+                className="position-relative d-inline-block"
+                style={{ cursor: 'help' }}
+                onMouseEnter={() => setShowTooltip(true)}
+                onMouseLeave={() => setShowTooltip(false)}
+              >
+                <i
+                  className="fa-solid fa-circle-info text-muted ms-1"
+                  style={{ fontSize: '11px', opacity: 0.7 }}
+                />
+                {showTooltip && (
+                  <div
+                    className="shadow-lg"
+                    style={{
+                      position: 'absolute',
+                      top: 'calc(100% + 8px)',
+                      right: '-10px',
+                      backgroundColor: '#1e293b',
+                      color: '#ffffff',
+                      padding: '8px 12px',
+                      borderRadius: '6px',
+                      border: '1.5px solid var(--border, #475569)',
+                      fontSize: '11.5px',
+                      fontWeight: 'normal',
+                      width: '230px',
+                      whiteSpace: 'normal',
+                      zIndex: 99999,
+                      lineHeight: '1.4',
+                      textAlign: 'left',
+                      pointerEvents: 'none',
+                      opacity: 1,
+                      animation: 'fadeIn 0.15s ease'
+                    }}
+                  >
+                    {/* Small Arrow Triangle */}
+                    <div
+                      style={{
+                        position: 'absolute',
+                        top: '-5px',
+                        right: '12px',
+                        width: '8px',
+                        height: '8px',
+                        backgroundColor: '#1e293b',
+                        borderLeft: '1px solid var(--border, #475569)',
+                        borderTop: '1px solid var(--border, #475569)',
+                        transform: 'rotate(45deg)'
+                      }}
+                    />
+                    <strong>ACTIVATE AUTO-EXIT:</strong> Safeguards your capital by automatically squaring off and closing all open positions when your cumulative MTM loss meets or exceeds this percentage.
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
+
+      <div className="field" style={{ minWidth: 'fit-content', width: 'fit-content', marginLeft: '5px' }}>
+        <RatButton
+          symbol={symbol}
+          callStrike={callStrike}
+          putStrike={putStrike}
+          funds={funds}
+          storageKey="touchx_rat_settings"
+          ratSettings={ratSettingsCall}
+          onSettingsChange={(settings) => {
+            setRatSettingsCall(settings);
+            setRatSettingsPut(settings);
+          }}
+          triggerToast={triggerToast}
+        />
+      </div>
+
     </section>
   );
 }

@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
-import { isIndianMarketOpen, getFallbackExpiriesList, getClosingTimeValues } from '../utils/market';
+import { isIndianMarketOpen } from '../utils/market';
 
 // Import Specialized Modular Components
 import TerminalHeader from '../components/terminal/TerminalHeader';
@@ -14,19 +14,135 @@ import TabsPortal from '../components/terminal/TabsPortal';
 import TerminalDisclaimer from '../components/terminal/TerminalDisclaimer';
 import TouchXLogo from '../components/common/TouchXLogo';
 import tickEngineInstance from '../services/TickEngine';
+import LimitOrderModal from '../components/terminal/LimitOrderModal';
+import KillSwitchModal from '../components/terminal/KillSwitchModal';
+import MtmModal from '../components/terminal/MtmModal';
+
+// Import Custom Hooks
+import { useTerminalParams } from '../hooks/terminal/useTerminalParams';
+import { useTerminalDataSync } from '../hooks/terminal/useTerminalDataSync';
+import { useTerminalMarketData } from '../hooks/terminal/useTerminalMarketData';
+import { useTerminalWebSockets } from '../hooks/terminal/useTerminalWebSockets';
+import { useTerminalTradingActions } from '../hooks/terminal/useTerminalTradingActions';
+import { useTerminalSounds } from '../hooks/terminal/useTerminalSounds';
+
+// Helper to parse option symbol components (underlying, optionType, strike) for matching
+const parseSymbolComponents = (sym) => {
+  if (!sym) return null;
+  const upper = sym.toUpperCase().trim();
+
+  // 1. Detect option type
+  let optionType = null;
+  let strike = null;
+
+  // Support Zebu format: e.g. NIFTY30JUN26C23850 or NIFTY30JUN26P23850
+  const zebuMatch = upper.match(/([CP])(\d+)$/);
+  if (zebuMatch) {
+    optionType = zebuMatch[1] === 'C' ? 'CE' : 'PE';
+    strike = parseFloat(zebuMatch[2]);
+  } else if (upper.endsWith('CE') || upper.includes(' CE ') || upper.includes('-CE') || upper.includes(' CE')) {
+    optionType = 'CE';
+  } else if (upper.endsWith('PE') || upper.includes(' PE ') || upper.includes('-PE') || upper.includes(' PE')) {
+    optionType = 'PE';
+  }
+
+  // 2. Extract underlying index/stock/commodity
+  let underlying = null;
+  const underlyings = ['BANKNIFTY', 'FINNIFTY', 'MIDCPNIFTY', 'NIFTY', 'SENSEX', 'BANKEX', 'CRUDEOIL', 'GOLD'];
+  for (const u of underlyings) {
+    if (upper.includes(u)) {
+      underlying = u;
+      break;
+    }
+  }
+  if (!underlying) {
+    underlying = upper.split(/[- ]/)[0];
+  }
+
+  // 3. Extract strike price (numeric) if it's an option
+  if (optionType && strike === null) {
+    const parts = upper.replace(/-/g, ' ').split(/\s+/);
+    const cePeIdx = parts.findIndex(p => p === optionType || p.endsWith(optionType));
+    if (cePeIdx > 0) {
+      const potentialStrikeStr = parts[cePeIdx - 1].replace(/[^0-9.]/g, '');
+      const potentialStrike = parseFloat(potentialStrikeStr);
+      if (!isNaN(potentialStrike)) {
+        strike = potentialStrike;
+      }
+    }
+
+    // Fallback: try to find a number >= 100
+    if (strike === null) {
+      const numbers = upper.match(/\d+(\.\d+)?/g);
+      if (numbers) {
+        for (let i = numbers.length - 1; i >= 0; i--) {
+          const num = parseFloat(numbers[i]);
+          if (num >= 100) {
+            strike = num;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  return { underlying, optionType, strike };
+};
+
+// Helper to check if two option symbols are equivalent regardless of formatting differences
+const matchSymbols = (sym1, sym2) => {
+  if (!sym1 || !sym2) return false;
+  const p1 = parseSymbolComponents(sym1);
+  const p2 = parseSymbolComponents(sym2);
+  if (!p1 || !p2) return false;
+
+  if (p1.optionType && p2.optionType) {
+    return p1.underlying === p2.underlying &&
+      p1.optionType === p2.optionType &&
+      Math.abs(p1.strike - p2.strike) < 0.1;
+  }
+
+  // Fallback for non-options: match by normalized alphanumeric string
+  const clean1 = sym1.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const clean2 = sym2.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return clean1 === clean2;
+};
 
 export default function TradingTerminalPage() {
   const { brokers, subscription } = useAuth();
   const location = useLocation();
 
-  // Selected broker state
-  const [selectedBrokerId, setSelectedBrokerId] = useState('');
+  // Detect if terminal is opened in paper trading mode
+  const isPaper = new URLSearchParams(location.search).get('mode') === 'paper';
 
-  // Auto-select active broker or first available broker on mount/brokers load
+  // Selected broker state
+  const [selectedBrokerId, setSelectedBrokerId] = useState(() => localStorage.getItem('touchx_selected_broker_id') || '');
+
+  // Only show brokers with active tokens in the terminal, sorted by last started (token_generated_at) first
+  const activeBrokers = [...brokers]
+    .filter(b => b.status === 'active')
+    .sort((a, b) => {
+      const timeA = a.token_generated_at ? new Date(a.token_generated_at).getTime() : 0;
+      const timeB = b.token_generated_at ? new Date(b.token_generated_at).getTime() : 0;
+      return timeB - timeA;
+    });
+
+  // Track the last generated token timestamp to auto-select the newest started broker
+  const lastGeneratedRef = useRef('');
+
   useEffect(() => {
-    if (brokers && brokers.length > 0 && !selectedBrokerId) {
-      const active = brokers.find(b => b.status === 'active');
-      setSelectedBrokerId(active ? active.id : brokers[0].id);
+    if (activeBrokers.length > 0) {
+      const topBroker = activeBrokers[0];
+      const topTimestamp = topBroker.token_generated_at || '';
+
+      // If a broker just started (has a new token generated timestamp), select it
+      if (topTimestamp && topTimestamp !== lastGeneratedRef.current) {
+        setSelectedBrokerId(topBroker.id);
+        lastGeneratedRef.current = topTimestamp;
+      } else if (!selectedBrokerId || !activeBrokers.some(b => b.id === selectedBrokerId)) {
+        // Fallback for initial load or if the stored broker is no longer active
+        setSelectedBrokerId(topBroker.id);
+      }
     }
   }, [brokers, selectedBrokerId]);
 
@@ -42,7 +158,7 @@ export default function TradingTerminalPage() {
   const selectedBroker = brokers.find(b => b.id === selectedBrokerId) || null;
 
   // Scoped layout themes (dark, light, teal)
-  const [theme, setTheme] = useState(() => localStorage.getItem('touchx_theme') || 'dark');
+  const [theme, setTheme] = useState(() => localStorage.getItem('touchx_theme') || 'light');
 
   const toggleTheme = () => {
     setTheme(prev => {
@@ -52,606 +168,89 @@ export default function TradingTerminalPage() {
     });
   };
 
-  // Top selection state parameters
-  const [exchange, setExchange] = useState('NSE');
-  const [symbol, setSymbol] = useState('NIFTY');
-  const [expiry, setExpiry] = useState('');
-  const [qty, setQty] = useState('20');
-  const [segment, setSegment] = useState('OPTIONS');
-  const [product, setProduct] = useState('MARGIN');
-  const [orderType, setOrderType] = useState('ENTRY-PROTECT');
-  const [riskProtect, setRiskProtect] = useState('%');
-  const [entryZone, setEntryZone] = useState('%');
-
-  // Lifted option market states
-  const [expiriesList, setExpiriesList] = useState([]);
-  const [optionChainData, setOptionChainData] = useState(null);
-  const [isOptionChainLoading, setIsOptionChainLoading] = useState(false);
-  const [indexLtp, setIndexLtp] = useState(0);
-  const [indexHigh, setIndexHigh] = useState(0);
-  const [indexLow, setIndexLow] = useState(0);
-
-  // Lifted Call & Put strike selected values & live LTP states for ultra latency
-  const [callStrike, setCallStrike] = useState('');
-  const [putStrike, setPutStrike] = useState('');
-  const [callLtp, setCallLtp] = useState(0);
-  const [putLtp, setPutLtp] = useState(0);
-
-  // Reset live LTP on symbol or expiry changes
-  useEffect(() => {
-    setCallLtp(0);
-    setPutLtp(0);
-    setIndexLtp(0);
-    setIndexHigh(0);
-    setIndexLow(0);
-  }, [symbol, expiry, selectedBroker]);
-
-  // Resolve security IDs for the selected option strikes to subscribe via WebSocket
-  const callSecurityId = React.useMemo(() => {
-    if (!optionChainData || !callStrike) return null;
-    const strikePrice = parseFloat(callStrike.split(' ')[0]);
-    const matched = optionChainData.oc?.find(item => item.strike_price === strikePrice);
-    return matched?.ce?.security_id || null;
-  }, [optionChainData, callStrike]);
-
-  const putSecurityId = React.useMemo(() => {
-    if (!optionChainData || !putStrike) return null;
-    const strikePrice = parseFloat(putStrike.split(' ')[0]);
-    const matched = optionChainData.oc?.find(item => item.strike_price === strikePrice);
-    return matched?.pe?.security_id || null;
-  }, [optionChainData, putStrike]);
-
-  const additionalWsSymbols = React.useMemo(() => {
-    const list = [];
-    if (callSecurityId && callStrike) {
-      list.push({
-        symbol: callStrike,
-        exchange: exchange,
-        securityId: callSecurityId
-      });
-    }
-    if (putSecurityId && putStrike) {
-      list.push({
-        symbol: putStrike,
-        exchange: exchange,
-        securityId: putSecurityId
-      });
-    }
-    return list;
-  }, [callSecurityId, callStrike, putSecurityId, putStrike, exchange]);
-
-  const isDhanActive = selectedBroker &&
+  const isBrokerActive = selectedBroker &&
     (selectedBroker.brokerName?.toLowerCase() === 'dhan' ||
-      selectedBroker.brokerName?.toLowerCase() === 'mock' ||
-      selectedBroker.access_token === 'mock' ||
-      !selectedBroker.access_token ||
-      selectedBroker.access_token.length < 10) &&
+      selectedBroker.brokerName?.toLowerCase() === 'zerodha' ||
+      selectedBroker.brokerName?.toLowerCase() === 'upstox' ||
+      selectedBroker.brokerName?.toLowerCase() === 'angelone' ||
+      selectedBroker.brokerName?.toLowerCase() === 'angel one' ||
+      selectedBroker.brokerName?.toLowerCase() === 'zebu' ||
+      selectedBroker.brokerName?.toLowerCase() === 'fyers' ||
+      selectedBroker.broker_name?.toLowerCase() === 'dhan' ||
+      selectedBroker.broker_name?.toLowerCase() === 'zerodha' ||
+      selectedBroker.broker_name?.toLowerCase() === 'upstox' ||
+      selectedBroker.broker_name?.toLowerCase() === 'angelone' ||
+      selectedBroker.broker_name?.toLowerCase() === 'angel one' ||
+      selectedBroker.broker_name?.toLowerCase() === 'zebu' ||
+      selectedBroker.broker_name?.toLowerCase() === 'fyers') &&
     selectedBroker.status === 'active';
 
-  const isMock = selectedBroker &&
-    (!selectedBroker.access_token ||
-      selectedBroker.access_token.includes('mock') ||
-      selectedBroker.access_token.length < 10);
+  // 1. Terminal parameters and Lot Size State
+  const {
+    exchange, setExchange,
+    symbol, setSymbol,
+    expiry, setExpiry,
+    qty, setQty,
+    segment, setSegment,
+    product, setProduct,
+    orderType, setOrderType,
+    riskProtect, setRiskProtect,
+    riskProtectEnabled, setRiskProtectEnabled,
+    entryZone, setEntryZone,
+    lotSize
+  } = useTerminalParams(selectedBrokerId);
 
+  // Option charting state variables
+  const [chartSymbol, setChartSymbol] = useState(null);
+  const [chartSecurityId, setChartSecurityId] = useState(null);
 
-  // Dynamic order execution state lists
-  const [orders, setOrders] = useState([]);
-  const [trades, setTrades] = useState([]);
-  const [positions, setPositions] = useState([]);
-  const [holdings, setHoldings] = useState([]);
-  const [funds, setFunds] = useState({ cash: 0, collateral: 0, utilised: 0, available: 0 });
-  const [basketOrders, setBasketOrders] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState('POSITIONS');
+  // Dynamically resolved underlying security ID
+  const [underlyingSecId, setUnderlyingSecId] = useState('13');
 
-  const fetchTerminalData = React.useCallback(async (options = { orders: true, positions: true, holdings: true, funds: true, basketOrders: true }) => {
-    if (!selectedBrokerId) return;
-    try {
-      setLoading(true);
-      console.log('FETCH TERMINAL DATA: Starting selective parallel data fetch for broker:', selectedBrokerId, 'options:', options);
-
-      const promises = [];
-      const keys = [];
-
-      if (options.orders) {
-        promises.push(api.get(`/api/v1/trading/paper/orders?broker_id=${selectedBrokerId}`).catch(err => {
-          console.error("Error fetching orders:", err);
-          return { success: false, error: err.message };
-        }));
-        keys.push('orders');
-      }
-      if (options.positions) {
-        promises.push(api.get(`/api/v1/trading/paper/positions?broker_id=${selectedBrokerId}`).catch(err => {
-          console.error("Error fetching positions:", err);
-          return { success: false, error: err.message };
-        }));
-        keys.push('positions');
-      }
-      if (options.holdings) {
-        promises.push(api.get(`/api/v1/trading/paper/holdings?broker_id=${selectedBrokerId}`).catch(err => {
-          console.error("Error fetching holdings:", err);
-          return { success: false, error: err.message };
-        }));
-        keys.push('holdings');
-      }
-      if (options.funds) {
-        promises.push(api.get(`/api/v1/trading/paper/funds?broker_id=${selectedBrokerId}`).catch(err => {
-          console.error("Error fetching funds:", err);
-          return { success: false, error: err.message };
-        }));
-        keys.push('funds');
-      }
-      if (options.basketOrders) {
-        promises.push(api.get(`/api/v1/trading/paper/basket-orders`).catch(err => {
-          console.error("Error fetching basket orders:", err);
-          return { success: false, error: err.message };
-        }));
-        keys.push('basketOrders');
-      }
-
-      const results = await Promise.all(promises);
-      const resMap = {};
-      keys.forEach((key, idx) => {
-        resMap[key] = results[idx];
-      });
-      console.log("PAPER ORDERS RESPONSE:", resMap.orders);
-      console.log("PAPER POSITIONS RESPONSE:", resMap.positions);
-      console.log("PAPER FUNDS RESPONSE:", resMap.funds);
-
-      if (options.orders && resMap.orders && resMap.orders.success) {
-        console.log('FETCH ORDERS SUCCESS:', resMap.orders.orders.length, 'orders');
-        setOrders(resMap.orders.orders);
-        // Sync trades from complete orders
-        const loadedTrades = resMap.orders.orders
-          .filter(o => o.status === 'COMPLETE')
-          .map(o => ({
-            id: 'trd_' + o.id,
-            symbol: o.symbol,
-            type: o.type,
-            qty: o.qty,
-            price: o.price,
-            time: o.time
-          }));
-        setTrades(loadedTrades);
-      }
-
-      if (options.positions && resMap.positions && resMap.positions.success) {
-        console.log('FETCH POSITIONS SUCCESS:', resMap.positions.positions.length, 'positions');
-        setPositions(resMap.positions.positions);
-      }
-
-      if (options.holdings && resMap.holdings && resMap.holdings.success) {
-        console.log('FETCH HOLDINGS SUCCESS:', resMap.holdings.holdings.length, 'holdings');
-        setHoldings(resMap.holdings.holdings);
-      }
-
-      if (options.funds && resMap.funds && resMap.funds.success) {
-        console.log('FETCH FUNDS SUCCESS:', resMap.funds.funds);
-        setFunds(resMap.funds.funds);
-      }
-
-      if (options.basketOrders && resMap.basketOrders && resMap.basketOrders.success) {
-        console.log('FETCH BASKET ORDERS SUCCESS:', resMap.basketOrders.baskets.length, 'baskets');
-        setBasketOrders(resMap.basketOrders.baskets);
-      }
-    } catch (err) {
-      console.error("Error in parallel fetch orchestration:", err);
-      triggerToast(err.message || 'Error syncing data with database', 'danger');
-    } finally {
-      setLoading(false);
-      console.log('FETCH TERMINAL DATA: Completed selective parallel data fetch');
-    }
-  }, [selectedBrokerId]);
-
-  // Coordinated Market Data (Expiries & Option Chain) Orchestrator
   useEffect(() => {
     let active = true;
-    let pollInterval = null;
-
-    const orchestrateMarketData = async () => {
-      if (!isDhanActive) {
-        if (!active) return;
-        setExpiriesList([]);
-        setExpiry('');
-        setOptionChainData(null);
-        return;
-      }
-
+    const fetchSymbolInfo = async () => {
       try {
-        setIsOptionChainLoading(true);
-        console.log(`[MARKET_ORCHESTRATOR] Fetching expiries for ${symbol}...`);
-        const cleanSymbol = symbol.toUpperCase().replace(' ', '');
-
-        const expResponse = await api.get(
-          `/api/v1/brokers/${selectedBrokerId}/option-chain/${cleanSymbol}/expiries`
-        );
-        if (!active) return;
-
-        let freshExpiries = [];
-        if (expResponse && expResponse.success && expResponse.data && expResponse.data.length > 0) {
-          freshExpiries = expResponse.data;
-          setExpiriesList(freshExpiries);
-        } else {
-          setExpiriesList([]);
-          setExpiry('');
-          setOptionChainData(null);
-          return;
-        }
-
-        let targetExpiry = expiry;
-        if (!targetExpiry || !freshExpiries.includes(targetExpiry)) {
-          targetExpiry = freshExpiries[0];
-          setExpiry(targetExpiry);
-        }
-
-        if (targetExpiry) {
-          console.log(`[MARKET_ORCHESTRATOR] Fetching option chain for ${targetExpiry}...`);
-          const ocResponse = await api.get(
-            `/api/v1/brokers/${selectedBrokerId}/option-chain/${cleanSymbol}/${targetExpiry}`
-          );
-          if (!active) return;
-
-          if (ocResponse && ocResponse.success && ocResponse.data) {
-            setOptionChainData(prev => {
-              const prevString = JSON.stringify(prev);
-              const nextString = JSON.stringify(ocResponse.data);
-              return prevString === nextString ? prev : ocResponse.data;
-            });
-          } else {
-            setOptionChainData(null);
-          }
-        } else {
-          setOptionChainData(null);
+        const brokerId = localStorage.getItem('touchx_selected_broker_id');
+        const brokerIdParam = brokerId ? `&broker_id=${encodeURIComponent(brokerId)}` : '';
+        const res = await api.get(`/api/v1/brokers/instruments/info?exchange=${exchange}&symbol=${symbol}${brokerIdParam}`);
+        if (active && res.success && res.info && res.info.security_id) {
+          setUnderlyingSecId(res.info.security_id);
         }
       } catch (err) {
-        console.error('[MARKET_ORCHESTRATOR] Failed to sync market data:', err);
-        if (active) {
-          setOptionChainData(null);
-        }
-      } finally {
-        if (active) {
-          setIsOptionChainLoading(false);
-        }
+        console.warn('Failed to fetch symbol info:', err);
       }
     };
-
-    orchestrateMarketData();
-
-    // Set up polling loop only if Dhan is active and market is open and expiry is set
-    if (isDhanActive && expiry) {
-      const marketOpen = isIndianMarketOpen();
-      // Poll every 10 seconds if open. If closed, do NOT poll at all (0 seconds), rely on initial fetch.
-      const pollTime = marketOpen ? 10000 : null;
-
-      if (pollTime) {
-        pollInterval = setInterval(async () => {
-          if (!active) return;
-          try {
-            const cleanSymbol = symbol.toUpperCase().replace(' ', '');
-            const ocResponse = await api.get(`/api/v1/brokers/${selectedBrokerId}/option-chain/${cleanSymbol}/${expiry}`);
-            if (active && ocResponse && ocResponse.success && ocResponse.data) {
-              setOptionChainData(prev => {
-                const prevString = JSON.stringify(prev);
-                const nextString = JSON.stringify(ocResponse.data);
-
-                if (prevString === nextString) {
-                  return prev;
-                }
-
-                return ocResponse.data;
-              });
-            }
-          } catch (err) {
-            console.warn('[MARKET_ORCHESTRATOR] Polling failed:', err);
-          }
-        }, pollTime);
-      }
+    if (symbol && exchange) {
+      fetchSymbolInfo();
     }
+    return () => { active = false; };
+  }, [exchange, symbol, selectedBrokerId]);
 
-    return () => {
-      active = false;
-      if (pollInterval) clearInterval(pollInterval);
-    };
-  }, [symbol, expiry, selectedBrokerId, isDhanActive]);
-
-  // Notifications/Toasts list
+  const [latencyStats, setLatencyStats] = useState({
+    processTime: 0, transitTime: 0, renderTime: 0, totalTime: 0,
+    providerToBackend: 0, backendProcessing: 0, backendToFrontend: 0, frontendRender: 0
+  });
   const [notifications, setNotifications] = useState([]);
 
-  // Periodic stable database metric sync to avoid random value fluctuations
-  useEffect(() => {
-    if (!selectedBrokerId) return;
-
-    // Fetch everything initially on mount/broker change
-    fetchTerminalData();
-
-    let ordersPositionsInterval = null;
-    let fundsHoldingsInterval = null;
-
-    const marketOpen = isIndianMarketOpen();
-
-    if (marketOpen) {
-      // High priority updates (orders and positions) poll every 1.5 seconds when market is open
-      ordersPositionsInterval = setInterval(() => {
-        fetchTerminalData({ orders: true, positions: true, holdings: false, funds: false, basketOrders: false });
-      }, 1500);
-
-      // Low priority updates (funds and holdings) poll every 5 seconds when market is open
-      fundsHoldingsInterval = setInterval(() => {
-        fetchTerminalData({ orders: false, positions: false, holdings: true, funds: true, basketOrders: false });
-      }, 5000);
-    } else {
-      // Off-market background sync occurs very slowly (every 20 seconds) just to stay updated
-      ordersPositionsInterval = setInterval(() => {
-        fetchTerminalData({ orders: true, positions: true, holdings: true, funds: true, basketOrders: false });
-      }, 20000);
-    }
-
-    return () => {
-      if (ordersPositionsInterval) clearInterval(ordersPositionsInterval);
-      if (fundsHoldingsInterval) clearInterval(fundsHoldingsInterval);
-    };
-  }, [selectedBrokerId]);
-  // Decoupled Market Data Tick Engine Lifecycle (Background Thread)
-  useEffect(() => {
-    if (selectedBroker) {
-      console.log('[TICK_ENGINE] Starting centralized browser tick worker...');
-      const jwtToken = localStorage.getItem('touchx_access_token');
-      const isSecure = window.location.protocol === 'https:';
-      const wsHost = import.meta.env.VITE_WS_URL || (
-        window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-          ? 'localhost:8000'
-          : window.location.host
-      );
-      const wsHostClean = wsHost.replace(/^wss?:\/\//, '');
-      const wsUrl = `${isSecure ? 'wss' : 'ws'}://${wsHostClean}/api/v1/trading/ws?token=${encodeURIComponent(jwtToken || '')}&broker_id=${encodeURIComponent(selectedBrokerId)}`;
-
-      tickEngineInstance.start(
-        selectedBroker.access_token || '',
-        selectedBroker.client_id || '',
-        [],
-        jwtToken,
-        selectedBrokerId,
-        wsUrl
-      );
-    } else {
-      tickEngineInstance.disconnect();
-    }
-    return () => {
-      tickEngineInstance.disconnect();
-    };
-  }, [selectedBroker, selectedBrokerId]);
-
-  // Memoize positions security IDs to prevent redundant dependency triggers
-  const positionsSecIds = React.useMemo(() => {
-    return positions.map(p => p.securityId).join(',');
-  }, [positions]);
-
-  // Memoize symbols list dynamically to optimize background subscription passes
-  const wsSymbols = React.useMemo(() => {
-    if (!isDhanActive) return [];
-    const wsSymbol = symbol === 'SENSEX' ? 'SENSEX' : symbol;
-    const exchangeSegment = symbol === 'SENSEX' ? 'BSE' : 'NSE';
-    const symbolUpper = wsSymbol.toUpperCase().replace(/\s+/g, '');
-    const securityIdMap = {
-      'NIFTY': '13',
-      'BANKNIFTY': '25',
-      'FINNIFTY': '27',
-      'MIDCPNIFTY': '28',
-      'SENSEX': '51',
-      'BANKEX': '52'
-    };
-    const secId = securityIdMap[symbolUpper] || '13';
-
-    const list = [{
-      symbol: wsSymbol,
-      exchange: exchangeSegment,
-      securityId: secId
-    }];
-
-    // Subscribe to open positions (including closed ones to keep LTP moving)
-    if (positions && positions.length > 0) {
-      positions.forEach(pos => {
-        if (pos.securityId) {
-          list.push({
-            symbol: pos.symbol,
-            exchange: pos.exchange || 'NSE',
-            securityId: String(pos.securityId)
-          });
-        }
-      });
-    }
-
-    // Subscribe to selected Call/Put strikes
-    if (additionalWsSymbols && additionalWsSymbols.length > 0) {
-      additionalWsSymbols.forEach(item => {
-        if (item.securityId) {
-          list.push({
-            symbol: item.symbol,
-            exchange: item.exchange || 'NSE',
-            securityId: String(item.securityId)
-          });
-        }
-      });
-    }
-
-    return list;
-  }, [symbol, isDhanActive, positionsSecIds, additionalWsSymbols]);
-
-  // Push active symbols to the background Web Worker
-  useEffect(() => {
-    if (isDhanActive) {
-      tickEngineInstance.setSymbols(wsSymbols);
-    }
-  }, [wsSymbols, isDhanActive]);
-
-  // Stringify key trade parameters to detect size changes or position closes without infinite price-tick render loops
-  const positionsTradeKey = React.useMemo(() => {
-    return JSON.stringify(positions.map(p => ({
-      id: p.id,
-      qty: p.qty,
-      avgPrice: p.avgPrice,
-      buyQty: p.buyQty,
-      sellQty: p.sellQty,
-      buyAvg: p.buyAvg,
-      sellAvg: p.sellAvg
-    })));
-  }, [positions]);
-
-  // Push active positions to the background Web Worker for decoupled P&L math
-  useEffect(() => {
-    if (isDhanActive && positions.length > 0) {
-      // Only push basic positions properties to avoid recursive state updates
-      const shallowPositions = positions.map(pos => ({
-        id: pos.id,
-        symbol: pos.symbol,
-        securityId: pos.securityId,
-        type: pos.type,
-        qty: pos.qty,
-        avgPrice: pos.avgPrice,
-        multiplier: pos.multiplier,
-        buyQty: pos.buyQty,
-        sellQty: pos.sellQty,
-        buyAvg: pos.buyAvg,
-        sellAvg: pos.sellAvg,
-        dayPnl: pos.dayPnl,
-        currentPrice: pos.currentPrice
-      }));
-      tickEngineInstance.setPositions(shallowPositions);
-    }
-  }, [positionsTradeKey, isDhanActive]);
-
-  // Helper: compute position P&L inline using live price (mirrors TickEngine worker logic)
-  const computePositionPnl = (pos, livePrice) => {
-    const buyQty = pos.buyQty !== undefined ? pos.buyQty : (pos.type === 'BUY' ? pos.qty : 0);
-    const sellQty = pos.sellQty !== undefined ? pos.sellQty : (pos.type === 'SELL' ? pos.qty : 0);
-    const buyAvg = pos.buyAvg !== undefined ? pos.buyAvg : (pos.type === 'BUY' ? pos.avgPrice : 0);
-    const sellAvg = pos.sellAvg !== undefined ? pos.sellAvg : (pos.type === 'SELL' ? pos.avgPrice : 0);
-    const netQty = buyQty - sellQty;
-    const closedQty = Math.min(buyQty, sellQty);
-    const multiplier = pos.multiplier || 1;
-
-    let realizedPnl = 0;
-    if (closedQty > 0 && buyAvg > 0 && sellAvg > 0) {
-      realizedPnl = (sellAvg - buyAvg) * closedQty * multiplier;
-    }
-
-    let unrealizedPnl = 0;
-    if (netQty > 0 && buyAvg > 0) {
-      unrealizedPnl = (livePrice - buyAvg) * netQty * multiplier;
-    } else if (netQty < 0 && sellAvg > 0) {
-      unrealizedPnl = (sellAvg - livePrice) * Math.abs(netQty) * multiplier;
-    }
-
-    const totalPnl = realizedPnl + unrealizedPnl;
-    return { realizedPnl, unrealizedPnl, pnl: totalPnl, dayPnl: totalPnl, currentMTM: totalPnl };
-  };
-
-  // Pre-compute index security ID to optimize the TICK_BATCH hot path loop
-  const indexSecId = React.useMemo(() => {
-    const wsSymbol = symbol === 'SENSEX' ? 'SENSEX' : symbol;
-    const symbolUpper = wsSymbol.toUpperCase().replace(/\s+/g, '');
-    const securityIdMap = {
-      'NIFTY': '13',
-      'BANKNIFTY': '25',
-      'FINNIFTY': '27',
-      'MIDCPNIFTY': '28',
-      'SENSEX': '51',
-      'BANKEX': '52'
-    };
-    return securityIdMap[symbolUpper] || '13';
-  }, [symbol]);
-
-  // Subscribe to throttled price/position batches from the background worker thread
-  useEffect(() => {
-    if (!isDhanActive) return;
-
-    const unsubscribe = tickEngineInstance.subscribe((msg) => {
-      if (msg.type === 'TICK_BATCH') {
-        const { prices, positions: updatedPositions } = msg;
-
-        // Convert updatedPositions array to a lookup map for O(1) matching in the loop
-        const updatedPositionsMap = {};
-        if (updatedPositions && updatedPositions.length > 0) {
-          updatedPositions.forEach(up => {
-            updatedPositionsMap[up.id] = up;
-          });
-        }
-
-        // 1. Decoupled update to positions state (both active and closed positions)
-        setPositions(prev => {
-          let hasChanged = false;
-          const next = prev.map(p => {
-            const secId = String(p.securityId);
-            const livePrice = prices[secId];
-            const isClosed = !p.qty || Number(p.qty) === 0;
-            // For open positions: try to find worker-computed P&L match first
-            const match = !isClosed ? updatedPositionsMap[p.id] : null;
-
-            if (livePrice !== undefined && livePrice !== p.currentPrice) {
-              hasChanged = true;
-              // If worker already computed P&L for this position, use that.
-              // Otherwise compute inline from live price so open positions always show live P&L.
-              const pnlData = match ? {
-                pnl: match.pnl,
-                dayPnl: match.dayPnl,
-                realizedPnl: match.realizedPnl,
-                unrealizedPnl: match.unrealizedPnl,
-                currentMTM: match.currentMTM
-              } : (!isClosed ? computePositionPnl(p, livePrice) : {
-                pnl: p.pnl,
-                dayPnl: p.dayPnl,
-                realizedPnl: p.realizedPnl,
-                unrealizedPnl: p.unrealizedPnl,
-                currentMTM: p.currentMTM
-              });
-              return { ...p, currentPrice: livePrice, ...pnlData };
-            } else if (match && (match.pnl !== p.pnl || match.currentPrice !== p.currentPrice)) {
-              hasChanged = true;
-              return {
-                ...p,
-                currentPrice: match.currentPrice,
-                pnl: match.pnl,
-                dayPnl: match.dayPnl,
-                realizedPnl: match.realizedPnl,
-                unrealizedPnl: match.unrealizedPnl,
-                currentMTM: match.currentMTM
-              };
-            }
-            return p;
-          });
-          return hasChanged ? next : prev;
-        });
-
-        // 2. Update underlying index LTP (only when market is open to avoid mock generators overriding real closing values)
-        if (isIndianMarketOpen() && prices[indexSecId]) {
-          setIndexLtp(prices[indexSecId]);
-        }
-
-        // 3. Update active Call strike LTP
-        if (callSecurityId && prices[callSecurityId]) {
-          setCallLtp(prices[callSecurityId]);
-        }
-
-        // 4. Update active Put strike LTP
-        if (putSecurityId && prices[putSecurityId]) {
-          setPutLtp(prices[putSecurityId]);
-        }
-      }
-    });
-
-    return () => {
-      unsubscribe();
-    };
-  }, [isDhanActive, symbol, callSecurityId, putSecurityId, indexSecId]);
-
   // Trigger quick toast alert
-  const triggerToast = (message, type = 'success') => {
+  const triggerToast = useCallback((message, type = 'success') => {
+    let safeMessage = message;
+    if (typeof message !== 'string') {
+      if (message instanceof Error) {
+        safeMessage = message.message || String(message);
+      } else if (message && typeof message === 'object') {
+        safeMessage = message.detail || message.message || message.msg || JSON.stringify(message);
+      } else {
+        safeMessage = String(message || 'Unknown error');
+      }
+    }
     const id = Math.random().toString();
-    setNotifications(prev => [...prev, { id, message, type }]);
+    setNotifications(prev => [...prev, { id, message: safeMessage, type }]);
     setTimeout(() => {
       setNotifications(prev => prev.filter(n => n.id !== id));
     }, 3500);
-  };
+  }, []);
 
   useEffect(() => {
     if (location.state?.toastMessage) {
@@ -660,340 +259,543 @@ export default function TradingTerminalPage() {
     }
   }, [location.state]);
 
-  // 1. BUY Action Handler (Call / Put strikes)
-  const handlePlaceOrder = React.useCallback(async (strikeName, type, strikePrice) => {
-    console.log('=== HANDLEPLACEORDER CALLED ===');
-    console.log('Parameters:', { strikeName, type, strikePrice });
-    console.log('Context:', {
-      selectedBrokerId,
-      symbol,
-      exchange,
-      orderType,
-      qty: parseInt(qty),
-      timestamp: new Date().toISOString(),
-      subscriptionActive: subscription?.active
-    });
+  // 2. REST Data Fetching Sync
+  const {
+    orders, setOrders,
+    trades, setTrades,
+    positions, setPositions,
+    holdings, setHoldings,
+    funds, setFunds,
+    basketOrders, setBasketOrders,
+    loading,
+    fetchTerminalData
+  } = useTerminalDataSync(selectedBrokerId, triggerToast, isPaper);
 
-    if (!subscription?.active) {
-      triggerToast('Order rejected: Please buy an active TouchX subscription package first.', 'danger');
-      console.log('Order rejected: No active subscription');
-      return;
-    }
-    if (!selectedBrokerId) {
-      triggerToast('Order rejected: No active broker selected.', 'danger');
-      console.log('Order rejected: No selected broker');
-      return;
-    }
-
-    const brokerLabel = selectedBroker ? selectedBroker.brokerName : 'UPSTOX';
-    const orderQty = parseInt(qty);
-
-    try {
-      const payload = {
-        broker_id: selectedBrokerId,
-        trading_symbol: `${symbol} ${strikeName}`,
-        exchange: exchange,
-        transaction_type: type,
-        order_type: orderType,
-        quantity: orderQty,
-        price: parseFloat(strikePrice) || 100.0,
-        trigger_price: 0.0
-      };
-
-      console.log('Placing order with payload:', JSON.stringify(payload, null, 2));
-
-      // Resolve security ID for this strike
-      let targetSecurityId = "";
-      if (optionChainData && optionChainData.oc) {
-        const parsedStrike = parseFloat(strikeName.split(' ')[0]);
-        const matched = optionChainData.oc.find(item => item.strike_price === parsedStrike);
-        if (matched) {
-          const isCall = strikeName.toUpperCase().includes('CE');
-          targetSecurityId = isCall ? (matched.ce?.security_id || "") : (matched.pe?.security_id || "");
-        }
-      }
-
-      let res;
-      if (isMock) {
-        res = await api.post('/api/v1/trading/paper/order', {
-          symbol: strikeName,
-          side: type,
-          qty: parseInt(qty),
-          price: strikePrice,
-          security_id: targetSecurityId
-        });
-      } else {
-        res = await api.post('/api/v1/trading/order', payload);
-      }
-
-      if (res && res.success) {
-        triggerToast(`Order submitted: BUY ${orderQty} of ${symbol} ${strikeName} via ${brokerLabel}`, 'success');
-        console.log('Order placed successfully:', res);
-        await fetchTerminalData();
-      } else {
-        triggerToast('Failed to place order', 'danger');
-        console.log('Order failed: ', res);
-      }
-    } catch (err) {
-      console.error("Error placing order:", err);
-      triggerToast(err.message || 'Error executing order', 'danger');
-    }
-  }, [subscription, selectedBrokerId, exchange, orderType, qty, selectedBroker, symbol, fetchTerminalData]);
-
-  // 2. Add More Quantity to active Position Row
-  const handleAddMoreQuantity = React.useCallback(async (positionId) => {
-    const targetPos = positions.find(p => p.id === positionId);
-    if (!targetPos) return;
-
-    if (!selectedBrokerId) {
-      triggerToast('Action rejected: No active broker selected.', 'danger');
-      return;
-    }
-    const brokerLabel = selectedBroker ? selectedBroker.brokerName : 'UPSTOX';
-    const orderQty = parseInt(qty);
-
-    try {
-      const payload = {
-        broker_id: selectedBrokerId,
-        trading_symbol: targetPos.symbol,
-        exchange: targetPos.exchange || 'NSE',
-        transaction_type: targetPos.type || 'BUY',
-        order_type: orderType,
-        quantity: orderQty,
-        price: targetPos.currentPrice || 100.0,
-        trigger_price: 0.0
-      };
-
-      let res;
-      if (isMock) {
-        res = await api.post('/api/v1/trading/paper/order', {
-          symbol: targetPos.symbol,
-          side: targetPos.type || 'BUY',
-          qty: orderQty,
-          price: targetPos.currentPrice || 100.0,
-          security_id: targetPos.securityId || ""
-        });
-      } else {
-        res = await api.post('/api/v1/trading/order', payload);
-      }
-
-      if (res && res.success) {
-        triggerToast(`Added ${orderQty} Qty to ${targetPos.symbol} position via ${brokerLabel}`, 'success');
-        await fetchTerminalData();
-      } else {
-        triggerToast('Failed to add quantity', 'danger');
-      }
-    } catch (err) {
-      console.error("Error adding quantity:", err);
-      triggerToast(err.message || 'Error executing order', 'danger');
-    }
-  }, [positions, selectedBrokerId, selectedBroker, qty, orderType, fetchTerminalData]);
-
-  // Custom Order Placement Handler (For Risk Assist Calculator)
-  const handlePlaceCustomOrder = React.useCallback(async (customSymbol, transactionType, orderQty, limitPrice) => {
-    if (!subscription?.active) {
-      triggerToast('Order rejected: Please buy an active TouchX subscription package first.', 'danger');
-      return;
-    }
-    if (!selectedBrokerId) {
-      triggerToast('Order rejected: No active broker selected.', 'danger');
-      return;
-    }
-
-    const brokerLabel = selectedBroker ? selectedBroker.brokerName : 'UPSTOX';
-    const parsedQty = parseInt(orderQty) || 1;
-
-    try {
-      const payload = {
-        broker_id: selectedBrokerId,
-        trading_symbol: customSymbol,
-        exchange: exchange,
-        transaction_type: transactionType,
-        order_type: orderType === 'MARKET' ? 'MARKET' : 'LIMIT',
-        quantity: parsedQty,
-        price: parseFloat(limitPrice) || 100.0,
-        trigger_price: 0.0
-      };
-
-      console.log('Placing custom order with payload:', JSON.stringify(payload, null, 2));
-
-      // Resolve security ID for customSymbol
-      let targetSecurityId = "";
-      if (optionChainData && optionChainData.oc) {
-        const parsedStrike = parseFloat(customSymbol.split(' ')[0]);
-        const matched = optionChainData.oc.find(item => item.strike_price === parsedStrike);
-        if (matched) {
-          const isCall = customSymbol.toUpperCase().includes('CE');
-          targetSecurityId = isCall ? (matched.ce?.security_id || "") : (matched.pe?.security_id || "");
-        }
-      }
-
-      let res;
-      if (isMock) {
-        res = await api.post('/api/v1/trading/paper/order', {
-          symbol: customSymbol,
-          side: transactionType,
-          qty: parsedQty,
-          price: parseFloat(limitPrice) || 100.0,
-          security_id: targetSecurityId
-        });
-      } else {
-        res = await api.post('/api/v1/trading/order', payload);
-      }
-
-      if (res && res.success) {
-        triggerToast(`Order submitted: ${transactionType} ${parsedQty} of ${customSymbol} via ${brokerLabel}`, 'success');
-        await fetchTerminalData();
-      } else {
-        triggerToast('Failed to place custom order', 'danger');
-      }
-    } catch (err) {
-      console.error("Error placing custom order:", err);
-      triggerToast(err.message || 'Error executing order', 'danger');
-    }
-  }, [subscription, selectedBrokerId, selectedBroker, exchange, orderType, fetchTerminalData]);
-
-  // 3. EXIT specific Position Row
-  const handleExitPosition = React.useCallback(async (positionId, positionSymbol) => {
-    try {
-      let res;
-      if (isMock) {
-        res = await api.post('/api/v1/trading/paper/exit-position', {
-          symbol: positionSymbol
-        });
-      } else {
-        res = await api.delete(`/api/v1/trading/positions/${positionId}`);
-      }
-      if (res && res.success) {
-        triggerToast(`Position closed: ${positionSymbol}`, 'info');
-        await fetchTerminalData();
-      } else {
-        triggerToast('Failed to square off position', 'danger');
-      }
-    } catch (err) {
-      console.error("Error exiting position:", err);
-      triggerToast(err.message || 'Error squaring off position', 'danger');
-    }
-  }, [fetchTerminalData]);
-
-  // 4. Global Action: Close All Positions
-  const handleCloseAllPositions = React.useCallback(async () => {
-    if (positions.length === 0) {
-      triggerToast('No active positions to exit.', 'info');
-      return;
-    }
-    if (!selectedBrokerId) {
-      triggerToast('Action rejected: No active broker selected.', 'danger');
-      return;
-    }
-    try {
-      let res;
-      if (isMock) {
-        res = await api.post('/api/v1/trading/paper/exit-all');
-      } else {
-        res = await api.post(`/api/v1/trading/positions/exit-all?broker_id=${selectedBrokerId}`);
-      }
-      if (res && res.success) {
-        triggerToast('All open options positions squared off successfully.', 'danger');
-        await fetchTerminalData();
-      } else {
-        triggerToast('Failed to exit all positions', 'danger');
-      }
-    } catch (err) {
-      console.error("Error exiting all positions:", err);
-      triggerToast(err.message || 'Error squaring off positions', 'danger');
-    }
-  }, [positions, selectedBrokerId, fetchTerminalData]);
-
-  // 5. Global Action: Cancel All Orders
-  const handleCancelAllOrders = React.useCallback(async () => {
-    if (!selectedBrokerId) {
-      triggerToast('Action rejected: No active broker selected.', 'danger');
-      return;
-    }
-    try {
-      let res;
-      if (isMock) {
-        res = await api.post('/api/v1/trading/paper/cancel-all');
-      } else {
-        res = await api.post(`/api/v1/trading/orders/cancel-all?broker_id=${selectedBrokerId}`);
-      }
-      if (res && res.success) {
-        triggerToast('All pending open orders cancelled.', 'info');
-        await fetchTerminalData();
-      } else {
-        triggerToast('Failed to cancel orders', 'danger');
-      }
-    } catch (err) {
-      console.error("Error cancelling orders:", err);
-      triggerToast(err.message || 'Error cancelling orders', 'danger');
+  // Fetch initial terminal data when selected broker changes
+  useEffect(() => {
+    if (selectedBrokerId) {
+      console.log('[TradingTerminalPage] Fetching initial terminal data for broker:', selectedBrokerId);
+      fetchTerminalData();
     }
   }, [selectedBrokerId, fetchTerminalData]);
 
-  // Basket order actions
-  const handleCreateBasket = React.useCallback(async (basketPayload) => {
-    try {
-      const res = await api.post('/api/v1/trading/basket-orders', basketPayload);
-      if (res && res.success) {
-        triggerToast(`Basket "${basketPayload.name}" saved successfully.`, 'success');
-        // Refresh basket orders
-        const basketRes = await api.get('/api/v1/trading/basket-orders');
-        if (basketRes && basketRes.success) {
-          setBasketOrders(basketRes.baskets);
-        }
-        return true;
-      }
-      return false;
-    } catch (err) {
-      console.error("Error creating basket:", err);
-      triggerToast(err.message || 'Error saving basket order', 'danger');
-      return false;
-    }
-  }, []);
-
-  const handleDeleteBasket = React.useCallback(async (basketId) => {
-    try {
-      const res = await api.delete(`/api/v1/trading/basket-orders/${basketId}`);
-      if (res && res.success) {
-        triggerToast('Basket order template deleted.', 'info');
-        // Refresh basket orders
-        const basketRes = await api.get('/api/v1/trading/basket-orders');
-        if (basketRes && basketRes.success) {
-          setBasketOrders(basketRes.baskets);
+  // Refresh terminal data on visibility change (throttled to max once per 30 seconds to prevent Dhan 429 rate limits)
+  const lastTabSyncTimeRef = useRef(0);
+  useEffect(() => {
+    const handleSync = () => {
+      if (document.visibilityState === 'visible' && selectedBrokerId) {
+        const now = Date.now();
+        if (now - lastTabSyncTimeRef.current > 30000) {
+          lastTabSyncTimeRef.current = now;
+          console.log('[TradingTerminalPage] Tab became visible. Syncing terminal data...');
+          fetchTerminalData();
         }
       }
-    } catch (err) {
-      console.error("Error deleting basket:", err);
-      triggerToast(err.message || 'Error deleting basket order', 'danger');
-    }
-  }, []);
-
-  const handleExecuteBasket = React.useCallback(async (basketId) => {
-    if (!selectedBrokerId) {
-      triggerToast('Execution failed: No active broker selected.', 'danger');
-      return;
-    }
-    try {
-      const res = await api.post(`/api/v1/trading/basket-orders/${basketId}/execute`, {
-        broker_id: selectedBrokerId
-      });
-      if (res && res.success) {
-        triggerToast(res.message || 'Basket executed successfully!', 'success');
-        await fetchTerminalData();
-      }
-    } catch (err) {
-      console.error("Error executing basket:", err);
-      triggerToast(err.message || 'Error executing basket order', 'danger');
-    }
+    };
+    document.addEventListener('visibilitychange', handleSync);
+    return () => {
+      document.removeEventListener('visibilitychange', handleSync);
+    };
   }, [selectedBrokerId, fetchTerminalData]);
+
+
+  // 3. Option Chain & Market Data Sync
+  const isDhanActive = selectedBroker &&
+    (selectedBroker.brokerName?.toLowerCase() === 'dhan' ||
+      selectedBroker.brokerName?.toLowerCase() === 'zerodha' ||
+      selectedBroker.brokerName?.toLowerCase() === 'upstox' ||
+      selectedBroker.brokerName?.toLowerCase() === 'angelone' ||
+      selectedBroker.brokerName?.toLowerCase() === 'angel one' ||
+      selectedBroker.brokerName?.toLowerCase() === 'zebu' ||
+      selectedBroker.brokerName?.toLowerCase() === 'fyers' ||
+      selectedBroker.brokerName?.toLowerCase() === 'kotakneo' ||
+      selectedBroker.brokerName?.toLowerCase() === 'kotak neo' ||
+      selectedBroker.broker_name?.toLowerCase() === 'dhan' ||
+      selectedBroker.broker_name?.toLowerCase() === 'zerodha' ||
+      selectedBroker.broker_name?.toLowerCase() === 'upstox' ||
+      selectedBroker.broker_name?.toLowerCase() === 'angelone' ||
+      selectedBroker.broker_name?.toLowerCase() === 'angel one' ||
+      selectedBroker.broker_name?.toLowerCase() === 'zebu' ||
+      selectedBroker.broker_name?.toLowerCase() === 'fyers' ||
+      selectedBroker.broker_name?.toLowerCase() === 'kotakneo' ||
+      selectedBroker.broker_name?.toLowerCase() === 'kotak neo') &&
+    selectedBroker.status === 'active';
+  const {
+    expiriesList,
+    optionChainData, setOptionChainData,
+    isOptionChainLoading,
+    resolvedFuturesContract
+  } = useTerminalMarketData(symbol, expiry, setExpiry, selectedBrokerId, isDhanActive, triggerToast, segment);
+
+  // 4. WebSocket live updates subscription (TickEngine)
+  const {
+    callStrike, setCallStrike,
+    putStrike, setPutStrike,
+    callSecurityId,
+    putSecurityId,
+    callLtp,
+    putLtp,
+    callHigh,
+    callLow,
+    putHigh,
+    putLow,
+    indexLtp, setIndexLtp,
+    indexHigh, setIndexHigh,
+    indexLow, setIndexLow,
+    wsConnected,
+    wsReconnecting,
+    additionalWsSymbols,
+    lastTickTimeRef
+  } = useTerminalWebSockets({
+    selectedBroker,
+    selectedBrokerId,
+    isBrokerActive: isBrokerActive,
+    symbol,
+    expiry,
+    exchange,
+    underlyingSecId,
+    positions, setPositions,
+    orders, setOrders,
+    holdings, setHoldings,
+    setFunds,
+    setTrades,
+    optionChainData, setOptionChainData,
+    fetchTerminalData,
+    setLatencyStats,
+    chartSymbol,
+    chartSecurityId,
+    isPaper,
+    segment,
+    resolvedFuturesContract,
+    triggerToast
+  });
+
+  // 5. Sound alerts for order book status & closed positions
+  useTerminalSounds(orders, positions);
+
+  const [oneTouch, setOneTouch] = useState(() => localStorage.getItem('touchx_one_touch') === 'true');
+  const [isKillSwitchActive, setIsKillSwitchActive] = useState(() => {
+    return localStorage.getItem('touchx_kill_switch_active_date') === new Date().toDateString();
+  });
+  const handleSelectOption = React.useCallback((idxSymbol, strikePrice, optionType, optionExpiry, securityId) => {
+    const optSymbol = optionType === 'FUT' ? idxSymbol : `${idxSymbol} ${strikePrice} ${optionType}`;
+    setChartSymbol(optSymbol);
+    setChartSecurityId(securityId);
+
+    if (optionExpiry) {
+      setExpiry(optionExpiry);
+    }
+
+    const strikeName = `${strikePrice} ${optionType}`;
+    if (optionType === 'CE') {
+      setCallStrike(strikeName);
+    } else if (optionType === 'PE') {
+      setPutStrike(strikeName);
+    }
+  }, [setExpiry, setCallStrike, setPutStrike]);
+
+  const handleSelectOptionChart = React.useCallback((optSymbol, strikePrice, optionType, optionExpiry, securityId) => {
+    const finalSymbol = (optionType && strikePrice)
+      ? `${optSymbol} ${strikePrice} ${optionType}`
+      : optSymbol;
+    setChartSymbol(finalSymbol);
+    setChartSecurityId(securityId);
+  }, []);
+
+  const optionChainWindowRef = useRef(null);
+
+  const handleOpenOptionChain = useCallback(() => {
+    const url = `/option-chain?symbol=${symbol}&brokerId=${selectedBroker?.id || ''}&expiry=${expiry}`;
+    const width = 900;
+    const height = 700;
+    const left = (window.screen.width - width) / 2;
+    const top = (window.screen.height - height) / 2;
+
+    if (optionChainWindowRef.current && !optionChainWindowRef.current.closed) {
+      optionChainWindowRef.current.focus();
+      // Send message to update in case symbol/expiry changed
+      optionChainWindowRef.current.postMessage({
+        type: 'UPDATE_SYMBOL',
+        symbol,
+        expiry,
+        expiries: expiriesList
+      }, window.location.origin);
+    } else {
+      optionChainWindowRef.current = window.open(
+        url,
+        'OptionChainWindow',
+        `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`
+      );
+    }
+  }, [symbol, selectedBroker?.id, expiry, expiriesList]);
+
+  // Listen for messages from the popped-out option chain window
+  useEffect(() => {
+    const handleMessage = (event) => {
+      if (event.origin !== window.location.origin) return;
+
+      if (event.data && event.data.type === 'SELECT_OPTION_CHAIN_STRIKE') {
+        const { symbol: idxSymbol, strike, optionType, expiry: optionExpiry, securityId } = event.data;
+        handleSelectOption(idxSymbol, strike, optionType, optionExpiry, securityId);
+      }
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, [handleSelectOption]);
+
+  // Synchronize symbol and expiry changes to the popped-out option chain window
+  useEffect(() => {
+    if (optionChainWindowRef.current && !optionChainWindowRef.current.closed) {
+      optionChainWindowRef.current.postMessage({
+        type: 'UPDATE_SYMBOL',
+        symbol,
+        expiry,
+        expiries: expiriesList
+      }, window.location.origin);
+    }
+  }, [symbol, expiry, expiriesList]);
+
+  // Clean up opened child window on unmount
+  useEffect(() => {
+    return () => {
+      if (optionChainWindowRef.current && !optionChainWindowRef.current.closed) {
+        optionChainWindowRef.current.close();
+      }
+    };
+  }, []);
+  const [isMtmModalOpen, setIsMtmModalOpen] = useState(false);
+  const [mtmTarget, setMtmTarget] = useState(() => localStorage.getItem('touchx_mtm_target') || '');
+  const [mtmLoss, setMtmLoss] = useState(() => localStorage.getItem('touchx_mtm_loss') || '');
+  const [isMtmLocked, setIsMtmLocked] = useState(() => localStorage.getItem('touchx_mtm_locked') === 'true');
+  const [closeAllPositionsOnBreach, setCloseAllPositionsOnBreach] = useState(() => localStorage.getItem('touchx_mtm_close_all') === 'true');
+  const [soundAlertOnBreach, setSoundAlertOnBreach] = useState(() => {
+    const saved = localStorage.getItem('touchx_mtm_sound_alert');
+    return saved !== null ? saved === 'true' : true;
+  });
+  const [popupAlertOnBreach, setPopupAlertOnBreach] = useState(() => localStorage.getItem('touchx_mtm_popup_alert') === 'true');
+  const [ratSettingsCall, setRatSettingsCall] = useState(() => {
+    const saved = localStorage.getItem('touchx_rat_settings_call');
+    return saved ? JSON.parse(saved) : null;
+  });
+  const [ratSettingsPut, setRatSettingsPut] = useState(() => {
+    const saved = localStorage.getItem('touchx_rat_settings_put');
+    return saved ? JSON.parse(saved) : null;
+  });
+
+  // Reset option chart view when underlying index symbol changes
+  useEffect(() => {
+    setChartSymbol(null);
+    setChartSecurityId(null);
+  }, [symbol]);
+
+  const handleResetChart = React.useCallback(() => {
+    setChartSymbol(null);
+    setChartSecurityId(null);
+  }, []);
+
+  const [feedStatus, setFeedStatus] = useState('POLLING_MODE');
+
+  useEffect(() => {
+    const checkStatus = () => {
+      const now = Date.now();
+      const timeSinceLastTick = now - lastTickTimeRef.current;
+      const isOpen = isIndianMarketOpen(symbol);
+
+      if (wsConnected && (lastTickTimeRef.current > 0 && timeSinceLastTick < 7000) && isOpen) {
+        setFeedStatus('LIVE');
+      } else if ((wsReconnecting || (!wsConnected && lastTickTimeRef.current > 0 && timeSinceLastTick < 7000)) && isOpen) {
+        setFeedStatus('RECONNECTING');
+      } else {
+        if (!isOpen) {
+          setFeedStatus('MARKET_CLOSED');
+        } else {
+          setFeedStatus('POLLING_MODE');
+        }
+      }
+    };
+
+    checkStatus();
+    const interval = setInterval(checkStatus, 1000);
+    return () => clearInterval(interval);
+  }, [wsConnected, wsReconnecting, symbol]);
+
+  useEffect(() => {
+    localStorage.setItem('touchx_one_touch', String(oneTouch));
+  }, [oneTouch]);
+
+  useEffect(() => {
+    if (ratSettingsCall) {
+      localStorage.setItem('touchx_rat_settings_call', JSON.stringify(ratSettingsCall));
+    } else {
+      localStorage.removeItem('touchx_rat_settings_call');
+    }
+  }, [ratSettingsCall]);
+
+  useEffect(() => {
+    if (ratSettingsPut) {
+      localStorage.setItem('touchx_rat_settings_put', JSON.stringify(ratSettingsPut));
+    } else {
+      localStorage.removeItem('touchx_rat_settings_put');
+    }
+  }, [ratSettingsPut]);
+
+  const pendingRatProtectionsRef = useRef([]);
+
+  // 6. Action Handlers (Placing/Exiting/Cancelling/Kill Switch)
+  const {
+    isLimitModalOpen, setIsLimitModalOpen,
+    limitModalData, setLimitModalData,
+    isKillSwitchModalOpen, setIsKillSwitchModalOpen,
+    handleCreateBasket,
+    handleLimitModalConfirm,
+    handlePlaceOrder,
+    handleAddMoreQuantity,
+    handlePlaceCustomOrder,
+    handleExitPosition,
+    handleCloseAllPositions,
+    handleCancelAllOrders,
+    handleCancelOrder,
+    handleKillSwitch,
+    handleConfirmKillSwitch,
+    handleDeleteBasket,
+    handleExecuteBasket
+  } = useTerminalTradingActions({
+    selectedBrokerId,
+    selectedBroker,
+    exchange,
+    orderType,
+    entryZone,
+    qty,
+    subscription,
+    symbol,
+    expiry,
+    optionChainData,
+    fetchTerminalData,
+    oneTouch,
+    isKillSwitchActive,
+    setIsKillSwitchActive,
+    product,
+    positions,
+    setPositions,
+    orders,
+    setOrders,
+    triggerToast,
+    setBasketOrders,
+    pendingRatProtectionsRef,
+    isPaper,
+    segment,
+    resolvedFuturesContract
+  });
+
+  const riskTriggeredRef = useRef(false);
 
   // Calculate global cumulative MTM across all positions.
   // Use currentMTM (live tick-computed) when available, else fall back to pos.pnl.
   // Do NOT re-add realizedPnl + unrealizedPnl separately as pnl already = realized + unrealized.
   const globalMTM = positions.reduce(
-    (sum, pos) => sum + Number(pos.currentMTM ?? pos.pnl ?? 0),
+    (sum, pos) => {
+      const val = Number(pos.currentMTM ?? pos.pnl ?? 0);
+      return sum + (isNaN(val) ? 0 : val);
+    },
     0
   );
+
+  const hasActivePositions = positions.some(pos => pos.qty && Number(pos.qty) !== 0);
+
+  // Reset the risk trigger ref when there are no active positions
+  useEffect(() => {
+    if (!hasActivePositions && riskTriggeredRef.current) {
+      riskTriggeredRef.current = false;
+    }
+  }, [hasActivePositions]);
+
+  // Risk Protection logic: automatically close positions if MTM loss meets or exceeds selected risk threshold
+  useEffect(() => {
+    if (riskProtect === '%' || !riskProtectEnabled) return;
+    const riskPercent = parseFloat(riskProtect);
+    if (isNaN(riskPercent)) return;
+
+    const hasFundsLoaded = funds && !funds._initial && (funds.available !== undefined || funds.cash !== undefined);
+    const capitalAmount = hasFundsLoaded ? Number(funds.available ?? funds.cash ?? 0) : 100000;
+    const threshold = (capitalAmount * riskPercent) / 100;
+
+    if (hasActivePositions && globalMTM <= -threshold && !riskTriggeredRef.current) {
+      riskTriggeredRef.current = true;
+      console.log(`[RISK PROTECTION] MTM (${globalMTM}) meets/exceeds risk threshold (-${threshold}). Auto closing all positions.`);
+      handleCloseAllPositions(true);
+    }
+  }, [riskProtect, riskProtectEnabled, funds, positions, globalMTM, hasActivePositions, handleCloseAllPositions]);
+
+  const mtmBreachTriggeredRef = useRef(false);
+
+  // Reset the MTM breach trigger ref when there are no active positions
+  useEffect(() => {
+    if (!hasActivePositions && mtmBreachTriggeredRef.current) {
+      mtmBreachTriggeredRef.current = false;
+    }
+  }, [hasActivePositions]);
+
+  const handleSaveMtmSettings = useCallback((target, loss, closeAll, soundAlert, popupAlert) => {
+    setMtmTarget(target);
+    setMtmLoss(loss);
+    setIsMtmLocked(true);
+    setCloseAllPositionsOnBreach(closeAll);
+    setSoundAlertOnBreach(soundAlert);
+    setPopupAlertOnBreach(popupAlert);
+
+    localStorage.setItem('touchx_mtm_target', target);
+    localStorage.setItem('touchx_mtm_loss', loss);
+    localStorage.setItem('touchx_mtm_locked', 'true');
+    localStorage.setItem('touchx_mtm_close_all', String(closeAll));
+    localStorage.setItem('touchx_mtm_sound_alert', String(soundAlert));
+    localStorage.setItem('touchx_mtm_popup_alert', String(popupAlert));
+
+    setIsMtmModalOpen(false);
+    triggerToast('MTM Protection targets configured successfully.', 'success');
+  }, [triggerToast]);
+
+  const handleClearMtmSettings = useCallback(() => {
+    setMtmTarget('');
+    setMtmLoss('');
+    setIsMtmLocked(false);
+    setCloseAllPositionsOnBreach(false);
+    setSoundAlertOnBreach(true);
+    setPopupAlertOnBreach(false);
+
+    localStorage.removeItem('touchx_mtm_target');
+    localStorage.removeItem('touchx_mtm_loss');
+    localStorage.removeItem('touchx_mtm_locked');
+    localStorage.removeItem('touchx_mtm_close_all');
+    localStorage.removeItem('touchx_mtm_sound_alert');
+    localStorage.removeItem('touchx_mtm_popup_alert');
+
+    setIsMtmModalOpen(false);
+    triggerToast('MTM Protection targets cleared.', 'info');
+  }, [triggerToast]);
+
+  // MTM protection check logic
+  useEffect(() => {
+    if (!isMtmLocked || !hasActivePositions || mtmBreachTriggeredRef.current) return;
+
+    const target = parseFloat(mtmTarget);
+    const loss = parseFloat(mtmLoss);
+
+    let breached = false;
+    let message = '';
+
+    if (!isNaN(target) && mtmTarget !== '' && globalMTM >= target) {
+      breached = true;
+      message = `MTM Target breached: ₹${globalMTM.toFixed(2)} >= ₹${target.toFixed(2)}`;
+    } else if (!isNaN(loss) && mtmLoss !== '' && globalMTM <= loss) {
+      breached = true;
+      message = `MTM Loss limit breached: ₹${globalMTM.toFixed(2)} <= ₹${loss.toFixed(2)}`;
+    }
+
+    if (breached) {
+      mtmBreachTriggeredRef.current = true;
+      console.log(`[MTM PROTECTION] ${message}`);
+
+      if (closeAllPositionsOnBreach) {
+        handleCloseAllPositions(true);
+        triggerToast(`${message}. Auto-closing all positions.`, 'warning');
+      }
+
+      if (popupAlertOnBreach) {
+        alert(message);
+      }
+
+      handleClearMtmSettings();
+    }
+  }, [globalMTM, isMtmLocked, mtmTarget, mtmLoss, closeAllPositionsOnBreach, popupAlertOnBreach, hasActivePositions, handleCloseAllPositions, handleClearMtmSettings, triggerToast]);
+
+  // Auto-apply RAT Protection to newly opened positions
+  const inFlightProtectionsRef = useRef(new Set());
+
+  useEffect(() => {
+    if (positions.length === 0 || pendingRatProtectionsRef.current.length === 0) return;
+
+    // Clean up old stashed protections (older than 5 minutes)
+    pendingRatProtectionsRef.current = pendingRatProtectionsRef.current.filter(
+      p => Date.now() - p.timestamp < 300000
+    );
+
+    // Process positions sequentially to avoid race conditions with same-strike CE/PE orders.
+    // Using forEach(async...) caused concurrent splices on pendingRatProtectionsRef with stale indices.
+    (async () => {
+      for (const pos of positions) {
+        // Check if position is active/open and has no SL and Target set
+        if (pos.qty > 0 && (pos.slPrice === 0 || !pos.slPrice) && (pos.targetPrice === 0 || !pos.targetPrice)) {
+          // Re-read matchIdx each iteration to avoid stale indices after prior splices
+          const matchIdx = pendingRatProtectionsRef.current.findIndex(p =>
+            matchSymbols(pos.symbol, p.symbol)
+          );
+
+          if (matchIdx !== -1 && !inFlightProtectionsRef.current.has(pos.id)) {
+            inFlightProtectionsRef.current.add(pos.id);
+            const protection = pendingRatProtectionsRef.current[matchIdx];
+            const { sl, target } = protection;
+            console.log(`[AUTO-PROTECT] Applying RAT protection to ${pos.symbol} (ID: ${pos.id}): SL=${sl}, Target=${target}`);
+            try {
+              const res = await api.post(`/api/v1/trading/positions/${pos.id}/sl-target`, {
+                sl_price: sl,
+                target_price: target
+              });
+              if (res && res.success) {
+
+                // Add the position ID to the set of RAT position IDs in localStorage
+                try {
+                  const saved = localStorage.getItem('touchx_rat_position_ids');
+                  let ratIds = [];
+                  if (saved) {
+                    ratIds = JSON.parse(saved);
+                  }
+                  if (!ratIds.includes(pos.id)) {
+                    ratIds.push(pos.id);
+                    localStorage.setItem('touchx_rat_position_ids', JSON.stringify(ratIds));
+                  }
+                } catch (e) {
+                  console.error("Failed to write to touchx_rat_position_ids:", e);
+                }
+
+                // Remove the stashed protection after applying it (index is still valid since we process sequentially)
+                pendingRatProtectionsRef.current.splice(matchIdx, 1);
+              } else {
+                console.error("Failed to auto-apply RAT protection:", res);
+              }
+            } catch (err) {
+              console.error("Error auto-applying RAT protection:", err);
+            } finally {
+              inFlightProtectionsRef.current.delete(pos.id);
+            }
+          }
+        }
+      }
+      // Refresh positions once after all protections are applied
+      if (pendingRatProtectionsRef.current.length === 0 || positions.some(p => p.qty > 0 && (!p.slPrice || p.slPrice === 0) && (!p.targetPrice || p.targetPrice === 0))) {
+        await fetchTerminalData({ positions: true });
+      }
+    })();
+  }, [positions, fetchTerminalData]);
+
+  // Sync/clean up RAT position IDs in localStorage
+  useEffect(() => {
+    if (positions.length === 0) return;
+    try {
+      const saved = localStorage.getItem('touchx_rat_position_ids');
+      if (saved) {
+        const ratIds = JSON.parse(saved);
+        const activeIds = new Set(
+          positions
+            .filter(p => p.qty && Number(p.qty) > 0)
+            .map(p => p.id)
+        );
+        const cleanIds = ratIds.filter(id => activeIds.has(id));
+        if (cleanIds.length !== ratIds.length) {
+          localStorage.setItem('touchx_rat_position_ids', JSON.stringify(cleanIds));
+        }
+      }
+    } catch (e) { }
+  }, [positions]);
 
 
   return (
@@ -1003,9 +805,12 @@ export default function TradingTerminalPage() {
         <TerminalHeader
           theme={theme}
           toggleTheme={toggleTheme}
-          brokers={brokers}
+          brokers={activeBrokers}
           selectedBrokerId={selectedBrokerId}
           onSelectBroker={setSelectedBrokerId}
+          latencyStats={latencyStats}
+          feedStatus={feedStatus}
+          isPaper={isPaper}
         />
 
         {/* Toast Alert stack manager */}
@@ -1018,7 +823,7 @@ export default function TradingTerminalPage() {
                 minWidth: '320px',
                 backgroundColor: 'var(--bg-soft)',
                 border: '1px solid var(--border)',
-                borderLeft: n.type === 'danger' ? '4px solid var(--red)' : n.type === 'info' ? '4px solid var(--blue)' : '4px solid var(--green)',
+                borderLeft: n.type === 'danger' ? '4px solid var(--red)' : n.type === 'warning' ? '4px solid var(--warning)' : n.type === 'info' ? '4px solid var(--blue)' : '4px solid var(--green)',
                 borderRadius: '6px',
                 boxShadow: 'var(--shadow)',
                 backdropFilter: 'blur(8px)',
@@ -1026,9 +831,9 @@ export default function TradingTerminalPage() {
               }}
             >
               <i
-                className={`fa-solid ${n.type === 'danger' ? 'fa-triangle-exclamation' : 'fa-circle-info'}`}
+                className={`fa-solid ${n.type === 'danger' || n.type === 'warning' ? 'fa-triangle-exclamation' : 'fa-circle-info'}`}
                 style={{
-                  color: n.type === 'danger' ? 'var(--red)' : n.type === 'info' ? 'var(--blue)' : 'var(--green)',
+                  color: n.type === 'danger' ? 'var(--red)' : n.type === 'warning' ? 'var(--warning)' : n.type === 'info' ? 'var(--blue)' : 'var(--green)',
                   fontSize: '18px'
                 }}
               ></i>
@@ -1047,20 +852,85 @@ export default function TradingTerminalPage() {
           product={product} setProduct={setProduct}
           orderType={orderType} setOrderType={setOrderType}
           riskProtect={riskProtect} setRiskProtect={setRiskProtect}
+          riskProtectEnabled={riskProtectEnabled} setRiskProtectEnabled={setRiskProtectEnabled}
           entryZone={entryZone} setEntryZone={setEntryZone}
           activeBroker={selectedBroker}
           expiries={expiriesList}
+          lotSize={lotSize}
+          oneTouch={oneTouch}
+          setOneTouch={setOneTouch}
+          callStrike={callStrike}
+          putStrike={putStrike}
+          funds={funds}
+          triggerToast={triggerToast}
+          ratSettingsCall={ratSettingsCall}
+          setRatSettingsCall={setRatSettingsCall}
+          ratSettingsPut={ratSettingsPut}
+          setRatSettingsPut={setRatSettingsPut}
         />
 
         {/* THREE COLUMN TRADING SPLIT */}
-        <div className="row g-2 mb-0" style={{ marginTop: '-16.5px' }}>
+        <div className={`trading-split-grid ${segment === 'FUTURES' ? 'futures-layout' : ''}`}>
           {/* Column 1: Call Strike */}
-          <div className="col-12 col-md-3 col-xl-2">
+          <div className="trading-split-side call-side">
             <CallStrike
               symbol={symbol}
               expiry={expiry}
               onPlaceOrder={handlePlaceOrder}
-              onExit={(strike) => handleExitPosition('all', `${symbol} ${strike}`)}
+              onExit={(strike, percentage = 100) => {
+                const targetSymbol = segment === 'FUTURES' ? (resolvedFuturesContract?.symbol || symbol) : `${symbol} ${strike}`;
+                const matchedPos = positions.find(p => p.qty !== 0 && matchSymbols(p.symbol, targetSymbol));
+                const finalLotSize = parseInt(lotSize) || 1;
+
+                const isAllowed = (lots, pct) => {
+                  if (pct >= 100) return true;
+                  if (lots <= 1) return false;
+                  if (lots === 2) return pct === 50;
+                  if (lots === 3) return pct === 50 || pct === 75;
+                  return pct === 25 || pct === 50 || pct === 75;
+                };
+
+                const getLotsToExit = (lots, pct) => {
+                  if (pct >= 100) return lots;
+                  if (lots === 2) {
+                    if (pct === 50) return 1;
+                  }
+                  if (lots === 3) {
+                    if (pct === 50) return 1;
+                    if (pct === 75) return 2;
+                  }
+                  if (lots >= 4) {
+                    if (pct === 25) return Math.round(lots * 0.25);
+                    if (pct === 50) return Math.round(lots * 0.50);
+                    if (pct === 75) return Math.round(lots * 0.75);
+                  }
+                  return Math.max(1, Math.round((lots * pct) / 100));
+                };
+
+                if (matchedPos) {
+                  const fullQty = Math.abs(matchedPos.qty);
+                  const totalLots = Math.round(fullQty / finalLotSize);
+                  if (!isAllowed(totalLots, percentage)) {
+                    triggerToast(`Exit ${percentage}% is not allowed for a ${totalLots}-lot position.`, 'warning');
+                    return;
+                  }
+                  const exitLots = getLotsToExit(totalLots, percentage);
+                  const desiredExitQty = exitLots * finalLotSize;
+                  const adjustedPercentage = fullQty > 0 ? (desiredExitQty / fullQty) * 100 : percentage;
+                  handleExitPosition(matchedPos.id, matchedPos.symbol, adjustedPercentage);
+                } else {
+                  const currentQty = parseInt(qty) || finalLotSize;
+                  const totalLots = Math.round(currentQty / finalLotSize);
+                  if (!isAllowed(totalLots, percentage)) {
+                    triggerToast(`Exit ${percentage}% is not allowed for a ${totalLots}-lot quantity.`, 'warning');
+                    return;
+                  }
+                  const exitLots = getLotsToExit(totalLots, percentage);
+                  const desiredExitQty = exitLots * finalLotSize;
+                  triggerToast(`No active position found. Placing market exit order (SELL) of ${desiredExitQty} qty for ${targetSymbol}...`, 'info');
+                  handlePlaceOrder(strike, 'SELL', 0, { qty: desiredExitQty, orderType: 'MARKET' });
+                }
+              }}
               activeBroker={selectedBroker}
               optionChain={optionChainData}
               isOptionChainLoading={isOptionChainLoading}
@@ -1070,61 +940,179 @@ export default function TradingTerminalPage() {
               strike={callStrike}
               onChangeStrike={setCallStrike}
               liveLtp={callLtp}
+              liveHigh={callHigh}
+              liveLow={callLow}
               funds={funds}
+              qty={qty}
+              lotSize={lotSize}
               onPlaceCustomOrder={handlePlaceCustomOrder}
               triggerToast={triggerToast}
-              orderType={orderType}
+              oneTouch={oneTouch}
+              setOneTouch={setOneTouch}
+              ratSettings={ratSettingsCall}
+              setRatSettings={setRatSettingsCall}
+              onOptionChain={handleOpenOptionChain}
+              onSelectChart={handleSelectOption}
               segment={segment}
+              futureSymbol={resolvedFuturesContract?.symbol}
+              securityId={segment === 'FUTURES' ? resolvedFuturesContract?.security_id : callSecurityId}
             />
           </div>
 
           {/* Column 2: Candlestick Chart Widget */}
-          <div className="col-12 col-md-6 col-xl-8">
+          <div className="trading-split-center">
             <ChartWidget
+              theme={theme}
               symbol={symbol}
+              chartSymbol={chartSymbol}
+              chartSecurityId={chartSecurityId}
+              isSubChart={!!chartSymbol}
+              onSelectOption={handleSelectOption}
+              onResetChart={handleResetChart}
               globalMTM={globalMTM}
               positions={positions}
               onCloseAllPositions={handleCloseAllPositions}
               onCancelAllOrders={handleCancelAllOrders}
-              activeBroker={selectedBroker}
+              onKillSwitch={handleKillSwitch}
+              isKillSwitchActive={isKillSwitchActive}
+              isMtmLocked={isMtmLocked}
+              mtmTarget={mtmTarget}
+              mtmLoss={mtmLoss}
+              setIsMtmModalOpen={setIsMtmModalOpen}
+              activeBroker={selectedBroker || activeBrokers[0] || brokers[0] || null}
               onLtpUpdate={(price, high, low) => {
-                setIndexLtp(price);
-                if (high) setIndexHigh(high);
-                if (low) setIndexLow(low);
+                if (price && price > 0) setIndexLtp(price);
+                if (high && high > 0) setIndexHigh(high);
+                if (low && low > 0) setIndexLow(low);
               }}
               expiry={expiry}
               expiries={expiriesList}
               wsAdditionalSymbols={additionalWsSymbols}
+              underlyingSecId={underlyingSecId}
+              triggerToast={triggerToast}
+              onSymbolChange={(newSymbol, newExchange, item) => {
+                if (item && (item.category === 'options' || item.instrument_type === 'OP')) {
+                  const underlying = item.trading_symbol.split(' ')[0];
+                  setSymbol(underlying);
+                  setExchange(item.exchange || 'NSE');
+                  handleSelectOption(
+                    underlying,
+                    item.strike_price,
+                    item.option_type,
+                    item.expiry_date,
+                    item.security_id
+                  );
+                } else if (item && item.category === 'futures') {
+                  const underlying = (item.trading_symbol || item.symbol_name || '').split('-')[0].trim();
+                  setSymbol(underlying);
+                  setExchange(item.exchange || 'NSE');
+                  setSegment('FUTURES');
+                  if (item.expiry_date) {
+                    setExpiry(item.expiry_date);
+                  }
+                } else {
+                  setSymbol(newSymbol);
+                  setExchange(newExchange);
+                  if (item && item.category === 'indices') {
+                    setSegment('OPTIONS');
+                  }
+                }
+              }}
             />
           </div>
 
           {/* Column 3: Put Strike */}
-          <div className="col-12 col-md-3 col-xl-2">
-            <PutStrike
-              symbol={symbol}
-              expiry={expiry}
-              onPlaceOrder={handlePlaceOrder}
-              onExit={(strike) => handleExitPosition('all', `${symbol} ${strike}`)}
-              activeBroker={selectedBroker}
-              optionChain={optionChainData}
-              isOptionChainLoading={isOptionChainLoading}
-              underlyingLtp={indexLtp}
-              underlyingHigh={indexHigh}
-              underlyingLow={indexLow}
-              strike={putStrike}
-              onChangeStrike={setPutStrike}
-              liveLtp={putLtp}
-              funds={funds}
-              onPlaceCustomOrder={handlePlaceCustomOrder}
-              triggerToast={triggerToast}
-              orderType={orderType}
-              segment={segment}
-            />
-          </div>
+          {segment !== 'FUTURES' && (
+            <div className="trading-split-side put-side">
+              <PutStrike
+                symbol={symbol}
+                expiry={expiry}
+                onPlaceOrder={handlePlaceOrder}
+                onExit={(strike, percentage = 100) => {
+                  const targetSymbol = segment === 'FUTURES' ? (resolvedFuturesContract?.symbol || symbol) : `${symbol} ${strike}`;
+                  const matchedPos = positions.find(p => p.qty !== 0 && matchSymbols(p.symbol, targetSymbol));
+                  const finalLotSize = parseInt(lotSize) || 1;
+
+                  const isAllowed = (lots, pct) => {
+                    if (pct >= 100) return true;
+                    if (lots <= 1) return false;
+                    if (lots === 2) return pct === 50;
+                    if (lots === 3) return pct === 50 || pct === 75;
+                    return pct === 25 || pct === 50 || pct === 75;
+                  };
+
+                  const getLotsToExit = (lots, pct) => {
+                    if (pct >= 100) return lots;
+                    if (lots === 2) {
+                      if (pct === 50) return 1;
+                    }
+                    if (lots === 3) {
+                      if (pct === 50) return 1;
+                      if (pct === 75) return 2;
+                    }
+                    if (lots >= 4) {
+                      if (pct === 25) return Math.round(lots * 0.25);
+                      if (pct === 50) return Math.round(lots * 0.50);
+                      if (pct === 75) return Math.round(lots * 0.75);
+                    }
+                    return Math.max(1, Math.round((lots * pct) / 100));
+                  };
+
+                  if (matchedPos) {
+                    const fullQty = Math.abs(matchedPos.qty);
+                    const totalLots = Math.round(fullQty / finalLotSize);
+                    if (!isAllowed(totalLots, percentage)) {
+                      triggerToast(`Exit ${percentage}% is not allowed for a ${totalLots}-lot position.`, 'warning');
+                      return;
+                    }
+                    const exitLots = getLotsToExit(totalLots, percentage);
+                    const desiredExitQty = exitLots * finalLotSize;
+                    const adjustedPercentage = fullQty > 0 ? (desiredExitQty / fullQty) * 100 : percentage;
+                    handleExitPosition(matchedPos.id, matchedPos.symbol, adjustedPercentage);
+                  } else {
+                    const currentQty = parseInt(qty) || finalLotSize;
+                    const totalLots = Math.round(currentQty / finalLotSize);
+                    if (!isAllowed(totalLots, percentage)) {
+                      triggerToast(`Exit ${percentage}% is not allowed for a ${totalLots}-lot quantity.`, 'warning');
+                      return;
+                    }
+                    const exitLots = getLotsToExit(totalLots, percentage);
+                    const desiredExitQty = exitLots * finalLotSize;
+                    triggerToast(`No active position found. Placing market exit order (SELL) of ${desiredExitQty} qty for ${targetSymbol}...`, 'info');
+                    handlePlaceOrder(strike, 'SELL', 0, { qty: desiredExitQty, orderType: 'MARKET' });
+                  }
+                }}
+                activeBroker={selectedBroker}
+                optionChain={optionChainData}
+                isOptionChainLoading={isOptionChainLoading}
+                underlyingLtp={indexLtp}
+                underlyingHigh={indexHigh}
+                underlyingLow={indexLow}
+                strike={putStrike}
+                onChangeStrike={setPutStrike}
+                liveLtp={putLtp}
+                liveHigh={putHigh}
+                liveLow={putLow}
+                funds={funds}
+                qty={qty}
+                lotSize={lotSize}
+                onPlaceCustomOrder={handlePlaceCustomOrder}
+                triggerToast={triggerToast}
+                ratSettings={ratSettingsPut}
+                setRatSettings={setRatSettingsPut}
+                onOptionChain={handleOpenOptionChain}
+                onSelectChart={handleSelectOption}
+                segment={segment}
+                futureSymbol={resolvedFuturesContract?.symbol}
+                securityId={segment === 'FUTURES' ? resolvedFuturesContract?.security_id : putSecurityId}
+              />
+            </div>
+          )}
         </div>
 
         {/* BOTTOM LOGS & POSITIONS TABS PORTAL */}
         <TabsPortal
+          theme={theme}
           orders={orders}
           trades={trades}
           positions={positions}
@@ -1141,13 +1129,65 @@ export default function TradingTerminalPage() {
           symbol={symbol}
           indexLtp={indexLtp}
           onPlaceCustomOrder={handlePlaceCustomOrder}
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
+          onCancelOrder={handleCancelOrder}
+          onKillSwitch={handleKillSwitch}
+          isKillSwitchActive={isKillSwitchActive}
+          triggerToast={triggerToast}
+          onOptionChain={handleOpenOptionChain}
+          onCancelAllOrders={handleCancelAllOrders}
+          onCloseAllPositions={handleCloseAllPositions}
+          isPaper={isPaper}
+          onSelectChart={handleSelectOptionChart}
         />
 
         {/* BOTTOM NOTES & DISCLAIMER */}
         <TerminalDisclaimer />
       </div>
+
+      {/* Limit Order Confirmation Modal */}
+      <LimitOrderModal
+        isOpen={isLimitModalOpen}
+        onClose={() => setIsLimitModalOpen(false)}
+        onConfirm={handleLimitModalConfirm}
+        symbol={limitModalData?.symbol || ''}
+        strikeName={limitModalData?.strikeName || ''}
+        expiry={limitModalData?.expiry || ''}
+        ltp={
+          limitModalData
+            ? (limitModalData.strikeName?.includes('CE')
+              ? (callLtp || limitModalData.ltp)
+              : (limitModalData.strikeName?.includes('PE')
+                ? (putLtp || limitModalData.ltp)
+                : limitModalData.ltp))
+            : 0
+        }
+        defaultQty={limitModalData?.qty || parseInt(qty) || 30}
+        lotSize={lotSize}
+        defaultTransactionType={limitModalData?.transactionType || 'BUY'}
+        defaultOrderType={limitModalData?.orderType || 'LIMIT'}
+        defaultEntryZone={limitModalData?.entryZone || entryZone || '%'}
+        defaultProductType={product}
+      />
+
+      <KillSwitchModal
+        isOpen={isKillSwitchModalOpen}
+        onClose={() => setIsKillSwitchModalOpen(false)}
+        onConfirm={handleConfirmKillSwitch}
+        theme={theme}
+      />
+
+      <MtmModal
+        isOpen={isMtmModalOpen}
+        onClose={() => setIsMtmModalOpen(false)}
+        theme={theme}
+        mtmTarget={mtmTarget}
+        mtmLoss={mtmLoss}
+        closeAllPositions={closeAllPositionsOnBreach}
+        soundAlert={soundAlertOnBreach}
+        popupAlert={popupAlertOnBreach}
+        onSave={handleSaveMtmSettings}
+        onClear={handleClearMtmSettings}
+      />
     </div>
   );
 }

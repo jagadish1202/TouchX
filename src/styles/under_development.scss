@@ -1,0 +1,48 @@
+/* Under Development Page Custom Styles */
+
+.dev-badge {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(217, 119, 6, 0.25) 100%);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  color: #f59e0b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 6px 16px;
+  border-radius: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 0 15px rgba(245, 158, 11, 0.1);
+  animation: pulse-glow-dev 2s infinite ease-in-out;
+}
+
+.dev-title {
+  font-family: 'Inter', sans-serif;
+  font-weight: 800;
+  font-size: 24px;
+  background: var(--text-dark);
+  background: linear-gradient(to right, var(--text-dark), var(--text-medium));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-top: 16px;
+  letter-spacing: -0.02em;
+}
+
+@keyframes pulse-glow-dev {
+  0%, 100% {
+    box-shadow: 0 0 10px rgba(245, 158, 11, 0.05);
+    border-color: rgba(245, 158, 11, 0.2);
+  }
+  50% {
+    box-shadow: 0 0 20px rgba(245, 158, 11, 0.25);
+    border-color: rgba(245, 158, 11, 0.5);
+  }
+}
+
+.input-passcode .form-control {
+  letter-spacing: 0.25em !important;
+  font-family: monospace !important;
+  text-align: center !important;
+  font-size: 16px !important;
+}

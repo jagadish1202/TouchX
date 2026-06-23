@@ -1,19 +1,19 @@
 import React from 'react';
 
-export default function PortfolioGrids({
-  activeTab,
-  setActiveTab,
-  positions,
-  orders,
-  holdings,
-  totalPnL
+export default function PortfolioGrids({ 
+  activeTab, 
+  setActiveTab, 
+  positions, 
+  orders, 
+  holdings, 
+  totalPnL 
 }) {
   return (
     <div className="card border-0" style={{ backgroundColor: '#ffffff', borderRadius: '16px', boxShadow: '0 4px 15px rgba(0,0,0,0.02)', border: '1px solid #f1f5f9' }}>
       <div className="card-header border-bottom border-light p-0" style={{ backgroundColor: 'transparent' }}>
         <ul className="nav nav-tabs border-0" role="tablist">
           <li className="nav-item">
-            <button
+            <button 
               onClick={() => setActiveTab('POSITIONS')}
               className={`nav-link border-0 fw-semibold rounded-0 py-3 px-4 ${activeTab === 'POSITIONS' ? 'active text-primary border-bottom border-2 border-primary bg-light bg-opacity-25' : 'text-secondary'}`}
               style={{ fontFamily: 'Space Grotesk, sans-serif' }}
@@ -22,7 +22,7 @@ export default function PortfolioGrids({
             </button>
           </li>
           <li className="nav-item">
-            <button
+            <button 
               onClick={() => setActiveTab('ORDERS')}
               className={`nav-link border-0 fw-semibold rounded-0 py-3 px-4 ${activeTab === 'ORDERS' ? 'active text-primary border-bottom border-2 border-primary bg-light bg-opacity-25' : 'text-secondary'}`}
               style={{ fontFamily: 'Space Grotesk, sans-serif' }}
@@ -31,7 +31,7 @@ export default function PortfolioGrids({
             </button>
           </li>
           <li className="nav-item">
-            <button
+            <button 
               onClick={() => setActiveTab('HOLDINGS')}
               className={`nav-link border-0 fw-semibold rounded-0 py-3 px-4 ${activeTab === 'HOLDINGS' ? 'active text-primary border-bottom border-2 border-primary bg-light bg-opacity-25' : 'text-secondary'}`}
               style={{ fontFamily: 'Space Grotesk, sans-serif' }}
@@ -70,17 +70,17 @@ export default function PortfolioGrids({
                           <span className={`badge ${pos.type === 'BUY' ? 'bg-success bg-opacity-15 text-success' : 'bg-danger bg-opacity-15 text-danger'}`}>{pos.type}</span>
                         </td>
                         <td className="fw-semibold">{pos.qty}</td>
-                        <td>₹{pos.avgPrice.toFixed(2)}</td>
-                        <td>₹{pos.currentPrice.toFixed(2)}</td>
+                        <td>{pos.avgPrice.toFixed(2)}</td>
+                        <td>{pos.currentPrice.toFixed(2)}</td>
                         <td className={`text-end fw-bold ${pos.pnl >= 0 ? 'text-success' : 'text-danger'}`}>
-                          ₹{pos.pnl.toFixed(2)}
+                          {pos.pnl.toFixed(2)}
                         </td>
                       </tr>
                     ))}
                     <tr className="border-0">
                       <td colSpan="5" className="fw-bold text-dark text-end">Total Unrealized P&L:</td>
                       <td className={`text-end fw-bold fs-6 ${totalPnL >= 0 ? 'text-success' : 'text-danger'}`}>
-                        ₹{totalPnL.toFixed(2)}
+                        {totalPnL.toFixed(2)}
                       </td>
                     </tr>
                   </tbody>
@@ -120,7 +120,7 @@ export default function PortfolioGrids({
                         </td>
                         <td><span className="badge bg-secondary text-white">{o.orderType}</span></td>
                         <td className="fw-semibold">{o.qty}</td>
-                        <td>₹{o.price.toFixed(2)}</td>
+                        <td>{o.price.toFixed(2)}</td>
                         <td>
                           {o.status === 'COMPLETE' ? (
                             <span className="badge bg-success bg-opacity-15 text-success border border-success border-opacity-10 px-2.5 py-1">COMPLETE</span>
@@ -155,10 +155,10 @@ export default function PortfolioGrids({
                     <tr key={h.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                       <td><strong className="text-dark">{h.symbol}</strong> <span className="small text-muted">{h.exchange}</span></td>
                       <td className="fw-semibold">{h.qty}</td>
-                      <td>₹{h.avgPrice.toFixed(2)}</td>
-                      <td>₹{h.currentPrice.toFixed(2)}</td>
+                      <td>{h.avgPrice.toFixed(2)}</td>
+                      <td>{h.currentPrice.toFixed(2)}</td>
                       <td className={`text-end fw-bold ${h.pnl >= 0 ? 'text-success' : 'text-danger'}`}>
-                        ₹{h.pnl.toFixed(2)}
+                        {h.pnl.toFixed(2)}
                       </td>
                     </tr>
                   ))}

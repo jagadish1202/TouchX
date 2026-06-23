@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import TouchXLogo from '../components/common/TouchXLogo';
 import AuthLayout from '../components/auth/AuthLayout';
@@ -7,7 +7,6 @@ import AuthCard from '../components/auth/AuthCard';
 import AuthInput from '../components/auth/AuthInput';
 import AuthButton from '../components/auth/AuthButton';
 import AuthExtraControls from '../components/auth/AuthExtraControls';
-import AuthSocialLogin from '../components/auth/AuthSocialLogin';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -17,15 +16,41 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [successMessage, setSuccessMessage] = useState('');
+
+  useEffect(() => {
+    if (location.state?.signupSuccess) {
+      setSuccessMessage(location.state.signupSuccess);
+      // Clean up the location state to prevent repeating message on refresh
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location, navigate]);
+
+  // Load remembered email or signup email on mount
+  useEffect(() => {
+    if (location.state?.email) {
+      setEmail(location.state.email);
+      setRememberMe(true);
+    } else {
+      const remembered = localStorage.getItem('touchx_remembered_email');
+      if (remembered) {
+        setEmail(remembered);
+        setRememberMe(true);
+      }
+    }
+  }, []);
 
   const [theme, setTheme] = useState(() => {
-    return localStorage.getItem('touchx_global_theme') || 'dark';
+    const isManuallySet = localStorage.getItem('touchx_theme_manually_set') === 'true';
+    return isManuallySet ? (localStorage.getItem('touchx_global_theme') || 'light') : 'light';
   });
 
   const toggleTheme = () => {
     const nextTheme = theme === 'dark' ? 'light' : 'dark';
     setTheme(nextTheme);
     localStorage.setItem('touchx_global_theme', nextTheme);
+    localStorage.setItem('touchx_theme_manually_set', 'true');
     if (nextTheme === 'dark') {
       document.body.classList.add('theme-dark');
       document.body.classList.remove('theme-light');
@@ -64,6 +89,11 @@ export default function LoginPage() {
 
       const success = await login(email, password);
       if (success) {
+        if (rememberMe) {
+          localStorage.setItem('touchx_remembered_email', email);
+        } else {
+          localStorage.removeItem('touchx_remembered_email');
+        }
         navigate('/dashboard');
       } else {
         setError('Invalid email or password.');
@@ -83,20 +113,27 @@ export default function LoginPage() {
           <Link to="/" style={{ textDecoration: 'none' }}>
             <TouchXLogo />
           </Link>
-          <p 
-            className="text-center mt-2 small mb-0" 
+          <p
+            className="text-center mt-2 small mb-0"
             style={{ color: 'var(--text-light)', fontSize: '12px' }}
           >
             Access your unified multi-broker trading console
           </p>
         </div>
 
-        {/* Component-Based Social Sign-In */}
-        <AuthSocialLogin dividerText="OR" />
+        {successMessage && (
+          <div
+            className="alert alert-success border-0 small py-2 px-3 mb-3 d-flex align-items-center gap-2"
+            style={{ borderRadius: '8px', backgroundColor: '#DEF7EC', color: '#03543F' }}
+          >
+            <i className="fa-solid fa-circle-check"></i>
+            <span>{successMessage}</span>
+          </div>
+        )}
 
         {error && (
-          <div 
-            className="alert alert-danger border-0 small py-2 px-3 mb-3 d-flex align-items-center gap-2" 
+          <div
+            className="alert alert-danger border-0 small py-2 px-3 mb-3 d-flex align-items-center gap-2"
             style={{ borderRadius: '8px', backgroundColor: '#FDE8E8', color: '#EF5350' }}
           >
             <i className="fa-solid fa-triangle-exclamation"></i>
@@ -134,14 +171,14 @@ export default function LoginPage() {
           {/* Remember Me & Forgot Password Row */}
           <AuthExtraControls
             rememberMe={rememberMe}
-            onRememberMeChange={() => setRememberMe(!rememberMe)}
+            onRememberMeChange={(e) => setRememberMe(e.target.checked)}
             forgotPasswordLink="#forgot"
           />
 
           {/* Submit button */}
-          <AuthButton 
-            isLoading={isLoading} 
-            loadingText="Signing In..." 
+          <AuthButton
+            isLoading={isLoading}
+            loadingText="Signing In..."
             icon="fa-right-to-bracket"
           >
             Sign In
@@ -150,8 +187,8 @@ export default function LoginPage() {
 
         <div className="text-center mt-4 pt-3 border-top" style={{ borderColor: 'var(--border)' }}>
           <span style={{ color: 'var(--text-light)', fontSize: '12px' }}>Don't have an account? </span>
-          <Link 
-            to="/signup" 
+          <Link
+            to="/signup"
             className="small text-decoration-none fw-bold"
             style={{ color: 'var(--primary)', fontSize: '12px' }}
           >

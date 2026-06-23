@@ -1,36 +1,104 @@
-import React, { useState } from 'react';
-import ReflexFlowchart from '../components/reflex/ReflexFlowchart';
-import ReflexSessions from '../components/reflex/ReflexSessions';
-import ReflexFlowchartModal from '../components/reflex/ReflexFlowchartModal';
+import React, { useState, useEffect } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { api } from '../utils/api';
+
+// Subcomponents
+import MasterList from '../components/reflex/MasterList';
+import FollowerList from '../components/reflex/FollowerList';
+import RelationshipConfig from '../components/reflex/RelationshipConfig';
+import RiskControls from '../components/reflex/RiskControls';
+import SyncMonitor from '../components/reflex/SyncMonitor';
+import ExecutionLogs from '../components/reflex/ExecutionLogs';
+import ReflexHeader from '../components/reflex/ReflexHeader';
+import ReflexTabs from '../components/reflex/ReflexTabs';
+import ReflexOverview from '../components/reflex/ReflexOverview';
 
 export default function ReflexPage() {
-  const [modalOpen, setModalOpen] = useState(false);
+  const { brokers, fetchBrokers } = useAuth();
+  const [activeTab, setActiveTab] = useState('overview');
+  const [emergencyStatus, setEmergencyStatus] = useState(null);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+  const forceRefresh = () => setRefreshTrigger(prev => prev + 1);
+
+  useEffect(() => {
+    fetchBrokers();
+  }, []);
+
+  const handleEmergencyStop = async () => {
+    if (!window.confirm('EMERGENCY: Are you sure you want to pause all Reflex routing relationships instantly?')) return;
+    try {
+      const res = await api.post('/api/v1/copy-trading/emergency/stop', {});
+      if (res.success) {
+        setEmergencyStatus({ type: 'warning', message: 'All Reflex route connections have been paused.' });
+        forceRefresh();
+      }
+    } catch (err) {
+      setEmergencyStatus({ type: 'danger', message: err.message || 'Failed to trigger emergency stop.' });
+    }
+  };
+
+  const handleEmergencySquareOff = async () => {
+    if (!window.confirm('CRITICAL ACTION: Are you sure you want to square off all Reflex followers? This cannot be undone.')) return;
+    try {
+      const res = await api.post('/api/v1/copy-trading/emergency/square-off', {});
+      if (res.success) {
+        setEmergencyStatus({ type: 'danger', message: 'Emergency Square Off triggered for all active followers.' });
+        forceRefresh();
+      }
+    } catch (err) {
+      setEmergencyStatus({ type: 'danger', message: err.message || 'Failed to trigger emergency square off.' });
+    }
+  };
 
   return (
-    <div className="container-fluid py-4" style={{ minHeight: '90vh' }}>
-      <div className="mb-4">
-        <h1 className="fw-bold text-dark mb-1" style={{ fontSize: '2.2rem', fontFamily: 'Space Grotesk, sans-serif' }}>
-          TouchX Reflex Dashboard
-        </h1>
-        <p className="text-muted mb-0" style={{ fontSize: '0.95rem' }}>
-          Execute multi-broker strategies instantly. Adjust session multipliers and visualize real-time flowcards.
-        </p>
+    <div className="container-fluid py-3 px-4">
+      <ReflexHeader
+        emergencyStatus={emergencyStatus}
+        setEmergencyStatus={setEmergencyStatus}
+        handleEmergencyStop={handleEmergencyStop}
+        handleEmergencySquareOff={handleEmergencySquareOff}
+      />
+
+      <ReflexTabs
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+      />
+
+      {/* Main Tab Content */}
+      <div className="tab-content">
+        {activeTab === 'overview' && (
+          <ReflexOverview
+            brokers={brokers}
+            refreshTrigger={refreshTrigger}
+          />
+        )}
+
+        {activeTab === 'masters' && (
+          <MasterList brokers={brokers} refreshTrigger={refreshTrigger} />
+        )}
+
+        {activeTab === 'followers' && (
+          <FollowerList brokers={brokers} refreshTrigger={refreshTrigger} />
+        )}
+
+        {activeTab === 'routes' && (
+          <RelationshipConfig refreshTrigger={refreshTrigger} />
+        )}
+
+        {activeTab === 'risk' && (
+          <RiskControls refreshTrigger={refreshTrigger} />
+        )}
+
+        {activeTab === 'sync' && (
+          <SyncMonitor refreshTrigger={refreshTrigger} />
+        )}
+
+        {activeTab === 'logs' && (
+          <ExecutionLogs refreshTrigger={refreshTrigger} />
+        )}
       </div>
-
-      <div className="row g-4">
-        {/* Left Side: Sessions Grid */}
-        <div className="col-xl-7 col-lg-6 col-md-12">
-          <ReflexSessions />
-        </div>
-
-        {/* Right Side: Flowchart visualizer */}
-        <div className="col-xl-5 col-lg-6 col-md-12">
-          <ReflexFlowchart onOpenModal={() => setModalOpen(true)} />
-        </div>
-      </div>
-
-      {/* Fullscreen strategy overlay */}
-      <ReflexFlowchartModal isOpen={modalOpen} onClose={() => setModalOpen(false)} />
     </div>
   );
 }
+

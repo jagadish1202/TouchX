@@ -117,7 +117,11 @@ async function request(endpoint, options = {}) {
   let response = await fetch(`${API_BASE_URL}${endpoint}`, config);
 
   // If we get a 401 and we are not already refreshing, try to refresh the token
-  if (response.status === 401 && !isRefreshing && !options._retry) {
+  const isAuthEndpoint = endpoint.includes('/api/v1/auth/login') ||
+                         endpoint.includes('/api/v1/auth/signup') ||
+                         endpoint.includes('/api/v1/auth/refresh');
+
+  if (response.status === 401 && !isRefreshing && !options._retry && !isAuthEndpoint) {
     isRefreshing = true;
 
     try {
@@ -185,7 +189,53 @@ async function request(endpoint, options = {}) {
   }
 
   if (!response.ok) {
-    const errorMessage = data?.detail || data?.message || `HTTP error ${response.status}`;
+    let errorMessage = `HTTP error ${response.status}`;
+    if (data) {
+      if (data.detail !== undefined && data.detail !== null) {
+        if (typeof data.detail === 'string') {
+          errorMessage = data.detail;
+        } else if (Array.isArray(data.detail)) {
+          errorMessage = data.detail
+            .map(item => {
+              if (item && typeof item === 'object') {
+                const msg = item.msg || item.message;
+                if (msg) {
+                  if (Array.isArray(item.loc) && item.loc.length > 0) {
+                    const field = item.loc.filter(p => p !== 'body' && p !== 'query' && p !== 'header').join('.');
+                    return field ? `${field}: ${msg}` : msg;
+                  }
+                  return msg;
+                }
+                return JSON.stringify(item);
+              }
+              return String(item);
+            })
+            .filter(Boolean)
+            .join(', ');
+        } else if (typeof data.detail === 'object') {
+          errorMessage = data.detail.message || data.detail.msg || JSON.stringify(data.detail);
+        } else {
+          errorMessage = String(data.detail);
+        }
+      } else if (data.message !== undefined && data.message !== null) {
+        if (typeof data.message === 'string') {
+          errorMessage = data.message;
+        } else if (Array.isArray(data.message)) {
+          errorMessage = data.message
+            .map(item => (item && typeof item === 'object') ? (item.msg || item.message || JSON.stringify(item)) : String(item))
+            .filter(Boolean)
+            .join(', ');
+        } else if (typeof data.message === 'object') {
+          errorMessage = data.message.message || data.message.msg || JSON.stringify(data.message);
+        } else {
+          errorMessage = String(data.message);
+        }
+      }
+    }
+    // Final safety: ensure errorMessage is always a plain string
+    if (typeof errorMessage !== 'string') {
+      errorMessage = JSON.stringify(errorMessage);
+    }
     const error = new Error(errorMessage);
     error.status = response.status;
     error.data = data;

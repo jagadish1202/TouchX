@@ -6,8 +6,8 @@ import BrokerFormPanel from '../components/brokers/BrokerFormPanel';
 import BrokerConnectionModal from '../components/brokers/BrokerConnectionModal';
 
 export default function AddBrokerPage() {
-  const { brokers, addBroker, deleteBroker, generateDailyToken, generateDhanConsent, subscription } = useAuth();
-  
+  const { brokers, addBroker, deleteBroker, generateDailyToken, generateDhanConsent, generateZerodhaLoginUrl, subscription } = useAuth();
+
   // Parse query parameter to prefill broker selection
   const location = useLocation();
   const queryParams = new URLSearchParams(location.search);
@@ -24,6 +24,8 @@ export default function AddBrokerPage() {
     if (n === 'dhan') return 'Dhan';
     if (n === 'fyers') return 'Fyers';
     if (n === 'groww') return 'Groww';
+    if (n === 'zebu' || n === 'mynt') return 'Zebu';
+    if (n === 'kotak neo' || n === 'kotakneo') return 'KotakNeo';
     return name;
   };
 
@@ -35,7 +37,7 @@ export default function AddBrokerPage() {
   const [dataAccessToken, setDataAccessToken] = useState('');
   const [dhanPin, setDhanPin] = useState('');
   const [accountTag, setAccountTag] = useState('');
-  
+
   const [isLoading, setIsLoading] = useState(false);
   const [alert, setAlert] = useState(null);
   const [connectionModal, setConnectionModal] = useState(null);
@@ -51,11 +53,41 @@ export default function AddBrokerPage() {
       return;
     }
 
+    if (brokerName === 'KotakNeo' && (!dataAccessToken || !dataAccessToken.startsWith('+91'))) {
+      const errorMsg = 'Mobile number must start with +91 (Ex. +91XXXXXXXXXXX).';
+      setAlert({ type: 'danger', message: errorMsg });
+      return;
+    }
+
     if (!subscription?.active) {
       const errorMsg = 'You must have an active subscription to connect stock brokers.';
       setAlert({ type: 'danger', message: errorMsg });
       setConnectionModal({ status: 'danger', message: errorMsg });
       return;
+    }
+
+    const baseRedirect = `${window.location.protocol}//${window.location.host}`;
+    let redirectUrl = null;
+    if (brokerName === 'Upstox') {
+      redirectUrl = `${baseRedirect}/upstox/callback`;
+    } else if (brokerName === 'Zerodha') {
+      redirectUrl = `${baseRedirect}/zerodha/callback`;
+    } else if (brokerName === 'Dhan') {
+      redirectUrl = `${baseRedirect}/dhan/callback`;
+    } else if (brokerName === 'AngelOne') {
+      redirectUrl = `${baseRedirect}/angelone/callback`;
+    } else if (brokerName === 'ALICE_BLUE') {
+      redirectUrl = `${baseRedirect}/aliceblue/callback`;
+    } else if (brokerName === 'Fyers') {
+      redirectUrl = `${baseRedirect}/fyers/callback`;
+    } else if (brokerName === 'Groww') {
+      redirectUrl = `${baseRedirect}/groww/callback`;
+    } else if (brokerName === 'Zebu') {
+      redirectUrl = `${baseRedirect}/zebu/callback`;
+    } else if (brokerName === 'FivePaisa') {
+      redirectUrl = `${baseRedirect}/fivepaisa/callback`;
+    } else if (brokerName === 'KotakNeo') {
+      redirectUrl = `${baseRedirect}/kotakneo/callback`;
     }
 
     setIsLoading(true);
@@ -66,14 +98,15 @@ export default function AddBrokerPage() {
         apiKey,
         apiSecret,
         accountTag: accountTag || `${brokerName} Account`,
-        dataAccessToken: brokerName === 'Dhan' ? dataAccessToken : null,
-        dhanPin: brokerName === 'Dhan' ? dhanPin : null
+        dataAccessToken: (brokerName === 'Dhan' || brokerName === 'KotakNeo') ? dataAccessToken : null,
+        dhanPin: brokerName === 'Dhan' ? dhanPin : null,
+        redirectUrl: redirectUrl
       });
 
       const successMsg = `${brokerName} account connected successfully! All API keys have been encrypted using AES-256.`;
       setAlert({ type: 'success', message: successMsg });
       setConnectionModal({ status: 'success', message: successMsg });
-      
+
       // Reset forms
       setBrokerClientId('');
       setApiKey('');
@@ -108,8 +141,8 @@ export default function AddBrokerPage() {
 
       {/* Dynamic Alerts */}
       {alert && (
-        <div 
-          className={`alert alert-${alert.type} border-0 mb-4 p-3 d-flex align-items-center gap-2`} 
+        <div
+          className={`alert alert-${alert.type} border-0 mb-4 p-3 d-flex align-items-center gap-2`}
           style={{ borderRadius: '10px' }}
         >
           {alert.type === 'success' ? (
@@ -130,7 +163,7 @@ export default function AddBrokerPage() {
 
         {/* Right Side: Configuration Input Fields Form Panel */}
         <div className="col-lg-6">
-          <BrokerFormPanel 
+          <BrokerFormPanel
             brokerName={brokerName}
             setBrokerName={setBrokerName}
             brokerClientId={brokerClientId}

@@ -1,0 +1,28 @@
+global:
+  resolve_timeout: 5m
+
+# The directory where templates are read from.
+templates:
+  - '/etc/prometheus/alertmanager_templates/*.tmpl'
+
+route:
+  group_by: ['alertname']
+  group_wait: 10s
+  group_interval: 10s
+  repeat_interval: 1h
+  receiver: 'backend-webhook-receiver'
+
+receivers:
+  - name: 'backend-webhook-receiver'
+    webhook_configs:
+      - url: 'http://localhost:8000/api/v1/alerts'            # Native localhost (Windows/macOS/Linux)
+
+#   - name: 'slack-critical-alerts'
+#     slack_configs:
+#       - api_url: 'https://hooks.slack.com/services/YOUR/WEBHOOK/URL'
+#         channel: '#touchx-alerts'
+#         send_resolved: true
+#         text: >-
+#           *Alert:* {{ .CommonAnnotations.summary }}
+#           *Description:* {{ .CommonAnnotations.description }}
+#           *Severity:* {{ .CommonLabels.severity }}

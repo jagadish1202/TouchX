@@ -50,6 +50,11 @@ export default function BrokerLeftPanel({ selectedBroker }) {
       title: "Motilal Oswal Setup",
       desc: "Step-by-step guide to set up for Motilal Oswal. Learn how to generate API keys, set permissions, and configure the redirect URL for seamless integration with TouchX.",
       videoLabel: "Motilal Oswal Setup Video"
+    },
+    KotakNeo: {
+      title: "Kotak Neo Trade API Setup",
+      desc: "Set up Kotak Neo Trade API for automated trading. Login to neo.kotaksecurities.com → Invest tab → Trade API card → Generate Application to get your Consumer Key. Register for TOTP and set your MPIN for session authentication.",
+      videoLabel: "Kotak Neo API Setup Video"
     }
   };
 

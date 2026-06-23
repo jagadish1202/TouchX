@@ -13,7 +13,7 @@ function RiskAssist({ funds = {}, symbol = 'NIFTY', onPlaceOrder, initialEntryPr
   // Available Capital derived from funds.
   // Only show fallback demo capital (₹1,00,000) when no funds object has been loaded at all.
   // If funds ARE loaded but token is expired (values are 0), show 0 - never fake numbers.
-  const hasFundsLoaded = funds && (funds.available !== undefined || funds.cash !== undefined);
+  const hasFundsLoaded = funds && !funds._initial && (funds.available !== undefined || funds.cash !== undefined);
   const capitalAmount = hasFundsLoaded
     ? Number(funds?.available ?? funds?.cash ?? 0)
     : 100000;
@@ -21,17 +21,9 @@ function RiskAssist({ funds = {}, symbol = 'NIFTY', onPlaceOrder, initialEntryPr
 
   // State parameters - Initialize empty to avoid showing default values directly
   const [lossPercentage, setLossPercentage] = useState(1.0); // Default 1%
-  const [entryPrice, setEntryPrice] = useState(initialEntryPrice);
+  const [entryPrice, setEntryPrice] = useState('');
   const [slPremium, setSlPremium] = useState('');
   const [riskReward, setRiskReward] = useState(2); // Recommended 1:2
-  const [isManualEntry, setIsManualEntry] = useState(false);
-
-  // Synchronize initialEntryPrice (LTP updates) if not edited manually by the trader
-  useEffect(() => {
-    if (initialEntryPrice && !isManualEntry) {
-      setEntryPrice(initialEntryPrice.toString());
-    }
-  }, [initialEntryPrice, isManualEntry]);
 
   // Validate presence of user entries
   const hasValues = entryPrice !== '' && slPremium !== '' && !isNaN(parseFloat(entryPrice)) && !isNaN(parseFloat(slPremium));
@@ -89,11 +81,11 @@ function RiskAssist({ funds = {}, symbol = 'NIFTY', onPlaceOrder, initialEntryPr
 
         {/* Right Side: Output Dashboard & Visualizer */}
         <div className="col-12 col-lg-6 d-flex flex-column gap-2">
-          <div 
-            className="p-2.5 h-100 d-flex flex-column justify-content-between" 
-            style={{ 
-              backgroundColor: 'var(--bg)', 
-              border: '1px solid var(--border)', 
+          <div
+            className="p-2.5 h-100 d-flex flex-column justify-content-between"
+            style={{
+              backgroundColor: 'var(--bg)',
+              border: '1px solid var(--border)',
               borderRadius: '12px',
               boxShadow: 'var(--shadow)',
               background: 'linear-gradient(135deg, var(--bg) 0%, rgba(0, 128, 128, 0.015) 100%)'
@@ -111,11 +103,11 @@ function RiskAssist({ funds = {}, symbol = 'NIFTY', onPlaceOrder, initialEntryPr
               </div>
 
               {/* Quantity Spotlight Card */}
-              <div 
-                className="text-center p-2 mb-2 d-flex flex-column align-items-center justify-content-center" 
-                style={{ 
-                  backgroundColor: 'var(--bg-soft)', 
-                  border: '1px dashed var(--border)', 
+              <div
+                className="text-center p-2 mb-2 d-flex flex-column align-items-center justify-content-center"
+                style={{
+                  backgroundColor: 'var(--bg-soft)',
+                  border: '1px dashed var(--border)',
                   borderRadius: '12px',
                   minHeight: '70px'
                 }}
@@ -123,7 +115,7 @@ function RiskAssist({ funds = {}, symbol = 'NIFTY', onPlaceOrder, initialEntryPr
                 <span className="fw-semibold" style={{ color: 'var(--text-muted)', fontSize: '11.5px', letterSpacing: '0.5px' }}>
                   RECOMMENDED QTY SIZE
                 </span>
-                
+
                 {!hasValues ? (
                   <span className="mt-1 fw-medium" style={{ color: 'var(--text-muted)', fontSize: '13px' }}>
                     Awaiting price inputs...
@@ -243,15 +235,15 @@ function RiskAssist({ funds = {}, symbol = 'NIFTY', onPlaceOrder, initialEntryPr
                   <span>RISK VISUALIZATION (1:{riskReward})</span>
                   <span className="fw-bold" style={{ color: 'var(--green)' }}>Ratio Checked</span>
                 </div>
-                
+
                 {/* Visual Bar */}
                 <div className="d-flex" style={{ height: '24px', borderRadius: '6px', overflow: 'hidden' }}>
                   {/* Stop Loss Segment */}
-                  <div 
+                  <div
                     className="d-flex align-items-center justify-content-center fw-bold"
-                    style={{ 
-                      width: `${100 / (1 + riskReward)}%`, 
-                      backgroundColor: 'rgba(214, 108, 108, 0.15)', 
+                    style={{
+                      width: `${100 / (1 + riskReward)}%`,
+                      backgroundColor: 'rgba(214, 108, 108, 0.15)',
                       color: 'var(--red)',
                       borderRight: '2px solid var(--red)',
                       fontSize: '10.5px'
@@ -260,12 +252,12 @@ function RiskAssist({ funds = {}, symbol = 'NIFTY', onPlaceOrder, initialEntryPr
                   >
                     SL (₹{numericSl.toFixed(1)})
                   </div>
-                  
+
                   {/* Take Profit Segment */}
-                  <div 
+                  <div
                     className="d-flex align-items-center justify-content-center fw-bold flex-grow-1"
-                    style={{ 
-                      backgroundColor: 'rgba(12, 169, 117, 0.15)', 
+                    style={{
+                      backgroundColor: 'rgba(12, 169, 117, 0.15)',
                       color: 'var(--green)',
                       fontSize: '10.5px'
                     }}
@@ -284,15 +276,15 @@ function RiskAssist({ funds = {}, symbol = 'NIFTY', onPlaceOrder, initialEntryPr
             )}
           </div>
         </div>
-        
+
         {/* Left Side: Inputs Panel */}
         <div className="col-12 col-lg-6 d-flex flex-column gap-2">
           {/* Readonly Capital Card */}
-          <div 
-            className="py-1 px-3" 
-            style={{ 
-              backgroundColor: 'var(--bg)', 
-              border: '1px solid var(--border)', 
+          <div
+            className="py-1 px-3"
+            style={{
+              backgroundColor: 'var(--bg)',
+              border: '1px solid var(--border)',
               borderRadius: '12px',
               boxShadow: 'var(--shadow)',
               maxWidth: '66.6%'
@@ -311,11 +303,11 @@ function RiskAssist({ funds = {}, symbol = 'NIFTY', onPlaceOrder, initialEntryPr
           </div>
 
           {/* Core Configuration Panel */}
-          <div 
-            className="p-2.5 d-flex flex-column gap-2" 
-            style={{ 
-              backgroundColor: 'var(--bg)', 
-              border: '1px solid var(--border)', 
+          <div
+            className="p-2.5 d-flex flex-column gap-2"
+            style={{
+              backgroundColor: 'var(--bg)',
+              border: '1px solid var(--border)',
               borderRadius: '12px',
               boxShadow: 'var(--shadow)'
             }}
@@ -338,12 +330,12 @@ function RiskAssist({ funds = {}, symbol = 'NIFTY', onPlaceOrder, initialEntryPr
                   </label>
                   <select
                     className="form-select fw-semibold"
-                    style={{ 
-                      fontSize: '13.5px', 
-                      backgroundColor: 'var(--bg-soft)', 
+                    style={{
+                      fontSize: '13.5px',
+                      backgroundColor: 'var(--bg-soft)',
                       border: '1px solid var(--border)',
                       color: 'var(--text)',
-                      cursor: 'pointer' 
+                      cursor: 'pointer'
                     }}
                     value={lossPercentage}
                     onChange={(e) => setLossPercentage(parseFloat(e.target.value))}
@@ -366,9 +358,9 @@ function RiskAssist({ funds = {}, symbol = 'NIFTY', onPlaceOrder, initialEntryPr
                     <input
                       type="text"
                       className="form-control fw-semibold"
-                      style={{ 
-                        fontSize: '13.5px', 
-                        backgroundColor: 'var(--bg-soft)', 
+                      style={{
+                        fontSize: '13.5px',
+                        backgroundColor: 'var(--bg-soft)',
                         border: '1px dashed var(--border)',
                         color: 'var(--text-muted)'
                       }}
@@ -392,7 +384,7 @@ function RiskAssist({ funds = {}, symbol = 'NIFTY', onPlaceOrder, initialEntryPr
                   min="0.05"
                   placeholder="Enter Price"
                   className="form-control"
-                  style={{ 
+                  style={{
                     fontSize: '13.5px',
                     backgroundColor: 'var(--bg-soft)',
                     border: '1px solid var(--border)',
@@ -401,7 +393,6 @@ function RiskAssist({ funds = {}, symbol = 'NIFTY', onPlaceOrder, initialEntryPr
                   value={entryPrice}
                   onChange={(e) => {
                     setEntryPrice(e.target.value);
-                    setIsManualEntry(true);
                   }}
                 />
               </div>
@@ -416,7 +407,7 @@ function RiskAssist({ funds = {}, symbol = 'NIFTY', onPlaceOrder, initialEntryPr
                   min="0.05"
                   placeholder="Enter Stop Loss"
                   className="form-control"
-                  style={{ 
+                  style={{
                     fontSize: '13.5px',
                     backgroundColor: 'var(--bg-soft)',
                     border: '1px solid var(--border)',
@@ -461,7 +452,7 @@ function RiskAssist({ funds = {}, symbol = 'NIFTY', onPlaceOrder, initialEntryPr
                   >
                     1:{ratio}
                     {ratio === 2 && (
-                      <span 
+                      <span
                         className="position-absolute badge rounded-pill"
                         style={{
                           top: '-10px',

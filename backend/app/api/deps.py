@@ -34,4 +34,12 @@ async def get_current_user(
     user = result.scalars().first()
     if user is None:
         raise credentials_exception
+
+    try:
+        from app.services.redis_service import RedisService
+        import asyncio
+        asyncio.create_task(RedisService.record_active_user(user.id))
+    except Exception:
+        pass
+
     return user

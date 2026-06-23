@@ -21,11 +21,11 @@ export default function DhanTokenModal({ broker, onGenerateConsent, onClose }) {
       if (res.login_url) {
         setResult({
           type: 'success',
-          message: 'Consent generated! Opening Dhan login in a new tab...'
+          message: 'Consent generated! Redirecting to Dhan login...'
         });
-        // Open Dhan login page in a new tab after a brief delay
+        // Redirect to Dhan login page after a brief delay
         setTimeout(() => {
-          window.open(res.login_url, '_blank');
+          window.location.href = res.login_url;
           onClose();
         }, 1200);
       }
@@ -43,8 +43,7 @@ export default function DhanTokenModal({ broker, onGenerateConsent, onClose }) {
       className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center"
       style={{
         zIndex: 1060,
-        backgroundColor: 'rgba(10, 14, 22, 0.7)',
-        backdropFilter: 'blur(8px)',
+        backgroundColor: 'rgba(0, 0, 0, 0.25)',
         transition: 'all 0.3s ease'
       }}
       onClick={(e) => { if (e.target === e.currentTarget && !isLoading) onClose(); }}
@@ -245,7 +244,7 @@ export default function DhanTokenModal({ broker, onGenerateConsent, onClose }) {
                 role="status"
               ></div>
               <p className="small fw-semibold mb-0" style={{ color: 'var(--text-dark)', animation: 'dhanRedirectPulse 1.5s infinite' }}>
-                Opening Dhan login page in a new tab...
+                Redirecting to Dhan login page...
               </p>
             </div>
           )}

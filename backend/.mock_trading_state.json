@@ -1,6 +1,43 @@
 {
     "positions": {
-        "DHAN:1105101817": [],
+        "DHAN:1105101817": [
+            {
+                "symbol": "RELIANCE",
+                "exchange": "NSE",
+                "type": "BUY",
+                "qty": 100,
+                "avg_price": 2450.0,
+                "current_price": 2479.37,
+                "pnl": 2937.15,
+                "realized_pnl": 0.0,
+                "unrealized_pnl": 2937.15,
+                "buy_qty": 100,
+                "sell_qty": 0,
+                "buy_avg": 2450.0,
+                "sell_avg": 0.0,
+                "product": "MARGIN",
+                "security_id": "2885",
+                "multiplier": 1
+            },
+            {
+                "symbol": "SBIN",
+                "exchange": "NSE",
+                "type": "BUY",
+                "qty": 200,
+                "avg_price": 580.0,
+                "current_price": 585.46,
+                "pnl": 1092.4,
+                "realized_pnl": 0.0,
+                "unrealized_pnl": 1092.4,
+                "buy_qty": 200,
+                "sell_qty": 0,
+                "buy_avg": 580.0,
+                "sell_avg": 0.0,
+                "product": "MARGIN",
+                "security_id": "3045",
+                "multiplier": 1
+            }
+        ],
         "DHAN:1109520480": []
     },
     "holdings": {

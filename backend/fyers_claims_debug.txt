@@ -1,0 +1,3 @@
+TOKEN LENGTH: 661
+PARTS: 3
+CLAIMS: {'aud': ['d:1', 'd:2', 'x:0', 'x:1', 'x:2'], 'at_hash': 'gAAAAABqRMEnCznD_GPBS9RYNPBTu-h_fRyqojL0xLsWoSA9elAeELIy1Y7YxhLpnV4rqaxwgOMKMJOA0J3U6LlT6VkZsMO1JbLIyH0SnbE2aar9Z1nUcP4=', 'display_name': '', 'oms': 'K1', 'hsm_key': '40f039a17cee48a4f9c4e8113dd013b6e7ecbc21c98bb138eb866a0c', 'isDdpiEnabled': 'N', 'isMtfEnabled': 'N', 'fy_id': 'FAK04665', 'appType': 200, 'exp': 1782952200, 'iat': 1782890791, 'iss': 'api.fyers.in', 'nbf': 1782890791, 'sub': 'access_token'}

@@ -41,8 +41,7 @@ export default function BrokerConnectionModal({ status, message, onClose }) {
       className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center"
       style={{
         zIndex: 1060,
-        backgroundColor: 'rgba(10, 14, 22, 0.7)',
-        backdropFilter: 'blur(8px)',
+        backgroundColor: 'rgba(0, 0, 0, 0.25)',
         transition: 'all 0.3s ease'
       }}
     >

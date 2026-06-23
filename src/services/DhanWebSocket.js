@@ -139,7 +139,7 @@ export const useDhanWebSocket = (accessToken, clientId, symbols, onMessage) => {
       if (reconnectAttempts < maxReconnectAttempts) {
         const delay = Math.min(1000 * 2 ** reconnectAttempts, 30000); // Max 30 seconds
         setTimeout(() => {
-          if (accessToken && !accessToken.includes('mock') && accessToken.length >= 10) {
+          if (accessToken && accessToken.length >= 10) {
             setReconnectAttempts(prev => prev + 1);
           }
         }, delay);
@@ -169,23 +169,28 @@ export const useDhanWebSocket = (accessToken, clientId, symbols, onMessage) => {
       newSubscribed.add(subKey);
 
       if (!subscribedRef.current.has(subKey)) {
-        const isOption = symbol.symbol && (
+        const isFNO = symbol.symbol && (
           symbol.symbol.includes(' CE') || 
           symbol.symbol.includes(' PE') || 
           symbol.symbol.includes('-CE') || 
           symbol.symbol.includes('-PE') ||
           symbol.symbol.endsWith('CE') ||
-          symbol.symbol.endsWith('PE')
+          symbol.symbol.endsWith('PE') ||
+          symbol.symbol.includes('FUT') ||
+          symbol.symbol.includes('-FUT') ||
+          symbol.symbol.endsWith('FUT')
         );
         let exchangeSegment = 'NSE_EQ';
         const exUpper = (symbol.exchange || 'NSE').toUpperCase();
-        if (exUpper === 'NSE') {
-          exchangeSegment = isOption ? 'NSE_FNO' : 'NSE_EQ';
-        } else if (exUpper === 'BSE') {
-          exchangeSegment = isOption ? 'BSE_FNO' : 'BSE_EQ';
-        } else if (exUpper === 'MCX') {
+        const resolvedExchange = exUpper === 'NFO' ? 'NSE' : (exUpper === 'BFO' ? 'BSE' : exUpper);
+
+        if (resolvedExchange === 'NSE') {
+          exchangeSegment = isFNO ? 'NSE_FNO' : 'NSE_EQ';
+        } else if (resolvedExchange === 'BSE') {
+          exchangeSegment = isFNO ? 'BSE_FNO' : 'BSE_EQ';
+        } else if (resolvedExchange === 'MCX') {
           exchangeSegment = 'MCX_COMM';
-        } else if (exUpper === 'CURRENCY' || exUpper === 'CDS') {
+        } else if (resolvedExchange === 'CURRENCY' || resolvedExchange === 'CDS') {
           exchangeSegment = 'CD_FNO';
         }
 
@@ -195,7 +200,8 @@ export const useDhanWebSocket = (accessToken, clientId, symbols, onMessage) => {
           InstrumentList: [
             {
               ExchangeSegment: exchangeSegment,
-              SecurityId: secId
+              SecurityId: secId,
+              Symbol: symbol.symbol
             }
           ]
         };
@@ -211,23 +217,26 @@ export const useDhanWebSocket = (accessToken, clientId, symbols, onMessage) => {
         const [exchange, secId] = subKey.split(':');
         
         const origSymbol = currentSymbols.find(s => String(s.securityId) === String(secId));
-        const isOption = origSymbol ? (
+        const isFNO = origSymbol ? (
           origSymbol.symbol && (
             origSymbol.symbol.includes(' CE') || 
             origSymbol.symbol.includes(' PE') || 
             origSymbol.symbol.includes('-CE') || 
             origSymbol.symbol.includes('-PE') ||
             origSymbol.symbol.endsWith('CE') ||
-            origSymbol.symbol.endsWith('PE')
+            origSymbol.symbol.endsWith('PE') ||
+            origSymbol.symbol.includes('FUT') ||
+            origSymbol.symbol.includes('-FUT') ||
+            origSymbol.symbol.endsWith('FUT')
           )
         ) : false;
         
         let exchangeSegment = 'NSE_EQ';
         const exUpper = (exchange || 'NSE').toUpperCase();
         if (exUpper === 'NSE') {
-          exchangeSegment = isOption ? 'NSE_FNO' : 'NSE_EQ';
+          exchangeSegment = isFNO ? 'NSE_FNO' : 'NSE_EQ';
         } else if (exUpper === 'BSE') {
-          exchangeSegment = isOption ? 'BSE_FNO' : 'BSE_EQ';
+          exchangeSegment = isFNO ? 'BSE_FNO' : 'BSE_EQ';
         } else if (exUpper === 'MCX') {
           exchangeSegment = 'MCX_COMM';
         } else if (exUpper === 'CURRENCY' || exUpper === 'CDS') {
@@ -240,7 +249,8 @@ export const useDhanWebSocket = (accessToken, clientId, symbols, onMessage) => {
           InstrumentList: [
             {
               ExchangeSegment: exchangeSegment,
-              SecurityId: secId
+              SecurityId: secId,
+              Symbol: origSymbol?.symbol
             }
           ]
         };
@@ -281,7 +291,9 @@ const getSecurityIdForSymbol = (symbol, exchange) => {
     'FINNIFTY': '27',
     'MIDCPNIFTY': '28',
     'SENSEX': '51',
-    'BANKEX': '52'
+    'BANKEX': '52',
+    'CRUDEOIL': '444',
+    'GOLD': '445'
   };
 
   if (securityIdMap[symbolUpper]) {

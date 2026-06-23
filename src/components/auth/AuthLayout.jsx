@@ -63,7 +63,7 @@ export default function AuthLayout({ children, theme, onToggleTheme }) {
           style={{ borderRadius: '10px', width: '38px', height: '38px', transition: 'all 0.2s ease', backgroundColor: 'var(--bg-white)', borderColor: 'var(--border)' }}
           title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
         >
-          <i className={`fa-solid ${theme === 'dark' ? 'fa-sun' : 'fa-moon'}`}></i>
+          <i className={theme === 'dark' ? 'bi bi-sun' : 'fa-solid fa-moon'}></i>
         </button>
       </div>
 

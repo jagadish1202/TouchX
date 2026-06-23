@@ -1,0 +1,29 @@
+groups:
+  - name: touchx-alerts
+    rules:
+      - alert: BrokerGatewayDown
+        expr: touchx_broker_gateway_status == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Broker gateway is down: {{ $labels.broker }}"
+          description: "The connection to {{ $labels.broker }} API is down for operation {{ $labels.operation }}."
+
+      - alert: HighOrderLatency
+        expr: sum(rate(touchx_order_placement_latency_seconds_sum[5m])) / sum(rate(touchx_order_placement_latency_seconds_count[5m])) > 2.0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High order placement latency detected"
+          description: "Average order placement latency is {{ $value | humanizeDuration }} (threshold is 2s)."
+
+      - alert: HighAPIErrorRate
+        expr: sum(rate(touchx_api_requests_total{status_code=~"5.*"}[5m])) / sum(rate(touchx_api_requests_total[5m])) * 100 > 5
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High API error rate (5xx)"
+          description: "FastAPI server is returning 5xx responses for {{ $value }}% of requests."

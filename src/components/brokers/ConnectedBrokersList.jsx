@@ -1,12 +1,29 @@
 import React, { useState } from 'react';
 import DhanTokenModal from './DhanTokenModal';
+import ZerodhaTokenModal from './ZerodhaTokenModal';
+import AngelOneTokenModal from './AngelOneTokenModal';
+import ZebuTokenModal from './ZebuTokenModal';
+import FivePaisaTokenModal from './FivePaisaTokenModal';
 
-export default function ConnectedBrokersList({ brokers, onAuthorize, onDelete, onDhanGenerateConsent }) {
+export default function ConnectedBrokersList({ brokers, onAuthorize, onDelete, onDhanGenerateConsent, onZerodhaGenerateLoginUrl, onAngelOneGenerateLoginUrl, onZebuGenerateLoginUrl, onFivePaisaGenerateLoginUrl }) {
   const [dhanModalBroker, setDhanModalBroker] = useState(null);
+  const [zerodhaModalBroker, setZerodhaModalBroker] = useState(null);
+  const [angelOneModalBroker, setAngelOneModalBroker] = useState(null);
+  const [zebuModalBroker, setZebuModalBroker] = useState(null);
+  const [fivePaisaModalBroker, setFivePaisaModalBroker] = useState(null);
 
   const handleAuthorizeClick = (broker) => {
-    if (broker.brokerName?.toLowerCase() === 'dhan') {
+    const name = broker.brokerName?.toLowerCase();
+    if (name === 'dhan') {
       setDhanModalBroker(broker);
+    } else if (name === 'zerodha') {
+      setZerodhaModalBroker(broker);
+    } else if (name === 'angelone' || name === 'angel one') {
+      setAngelOneModalBroker(broker);
+    } else if (name === 'zebu') {
+      setZebuModalBroker(broker);
+    } else if (name === 'fivepaisa' || name === '5paisa') {
+      setFivePaisaModalBroker(broker);
     } else {
       onAuthorize(broker.id);
     }
@@ -62,11 +79,11 @@ export default function ConnectedBrokersList({ brokers, onAuthorize, onDelete, o
                         <button 
                           onClick={() => handleAuthorizeClick(b)}
                           className="btn btn-teal btn-sm py-1.5 px-2.5 d-flex align-items-center gap-1"
-                          title={b.brokerName?.toLowerCase() === 'dhan' ? 'Generate Dhan Token via OAuth' : 'Authorize session for today'}
+                          title={['dhan', 'zerodha', 'angelone', 'angel one', 'zebu', 'fivepaisa', '5paisa'].includes(b.brokerName?.toLowerCase()) ? `Generate ${b.brokerName} Token via OAuth` : 'Authorize session for today'}
                           style={{ borderRadius: '6px', fontSize: '0.78rem' }}
                         >
-                          <i className={`fa-solid ${b.brokerName?.toLowerCase() === 'dhan' ? 'fa-bolt' : 'fa-key'}`}></i>
-                          {b.brokerName?.toLowerCase() === 'dhan' && <span>Generate Token</span>}
+                          <i className={`fa-solid ${['dhan', 'zerodha', 'angelone', 'angel one', 'zebu', 'fivepaisa', '5paisa'].includes(b.brokerName?.toLowerCase()) ? 'fa-bolt' : 'fa-key'}`}></i>
+                          {['dhan', 'zerodha', 'angelone', 'angel one', 'zebu', 'fivepaisa', '5paisa'].includes(b.brokerName?.toLowerCase()) && <span>Generate Token</span>}
                         </button>
                       )}
                       <button 
@@ -95,7 +112,42 @@ export default function ConnectedBrokersList({ brokers, onAuthorize, onDelete, o
         onClose={() => setDhanModalBroker(null)}
       />
     )}
+
+    {/* Zerodha OAuth Token Generation Modal */}
+    {zerodhaModalBroker && (
+      <ZerodhaTokenModal
+        broker={zerodhaModalBroker}
+        onGenerateLoginUrl={onZerodhaGenerateLoginUrl}
+        onClose={() => setZerodhaModalBroker(null)}
+      />
+    )}
+
+    {/* Angel One OAuth Token Generation Modal */}
+    {angelOneModalBroker && (
+      <AngelOneTokenModal
+        broker={angelOneModalBroker}
+        onGenerateLoginUrl={onAngelOneGenerateLoginUrl}
+        onClose={() => setAngelOneModalBroker(null)}
+      />
+    )}
+
+    {/* Zebu OAuth Token Generation Modal */}
+    {zebuModalBroker && (
+      <ZebuTokenModal
+        broker={zebuModalBroker}
+        onGenerateLoginUrl={onZebuGenerateLoginUrl}
+        onClose={() => setZebuModalBroker(null)}
+      />
+    )}
+
+    {/* 5Paisa OAuth Token Generation Modal */}
+    {fivePaisaModalBroker && (
+      <FivePaisaTokenModal
+        broker={fivePaisaModalBroker}
+        onGenerateLoginUrl={onFivePaisaGenerateLoginUrl}
+        onClose={() => setFivePaisaModalBroker(null)}
+      />
+    )}
     </>
   );
 }
-

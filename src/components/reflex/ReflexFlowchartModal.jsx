@@ -13,7 +13,7 @@ export default function ReflexFlowchartModal({ isOpen, onClose }) {
   };
 
   return (
-    <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(7, 9, 14, 0.7)', backdropFilter: 'blur(8px)' }}>
+    <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(0, 0, 0, 0.25)' }}>
       <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: '460px' }}>
         <div className="modal-content border-0 shadow-lg" style={{ borderRadius: '20px', backgroundColor: 'var(--bg-white)', border: '1px solid var(--border)' }}>
           <div className="modal-header border-bottom-0 px-4 pt-3 pb-0 d-flex justify-content-between align-items-center">

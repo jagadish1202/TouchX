@@ -33,6 +33,10 @@ class RefreshTokenRequest(BaseModel):
     refresh_token: str
 
 
+class GatePasswordRequest(BaseModel):
+    password: str
+
+
 @router.post("/signup")
 async def signup(payload: UserSignup, db: AsyncSession = Depends(get_db)):
     # Check if user already exists
@@ -137,7 +141,6 @@ async def refresh_token(payload: RefreshTokenRequest):
         "refresh_token": new_refresh_token
     }
 
-
 @router.get("/me")
 async def get_me(current_user: User = Depends(get_current_user)):
     return {
@@ -150,3 +153,16 @@ async def get_me(current_user: User = Depends(get_current_user)):
             "role": current_user.role
         }
     }
+
+@router.post("/verify-gate-password")
+async def verify_gate_password(payload: GatePasswordRequest):
+    static_gate_password = "54433221"
+    if payload.password == static_gate_password:
+        return {
+            "success": True,
+            "message": "Gate validation successful"
+        }
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Unauthorized gate password."
+    )

@@ -59,7 +59,7 @@ export default function DangerZone() {
 
       {/* Custom Secure Deletion Modal */}
       {showModal && (
-        <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(7, 9, 14, 0.7)', backdropFilter: 'blur(8px)' }}>
+        <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(0, 0, 0, 0.25)' }}>
           <div className="modal-dialog modal-dialog-centered">
             <div className="modal-content border-0 shadow-lg" style={{ borderRadius: '20px', backgroundColor: '#ffffff' }}>
               <div className="modal-header border-bottom-0 px-4 pt-4 pb-0 d-flex justify-content-between align-items-center">

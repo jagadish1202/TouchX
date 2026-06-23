@@ -1,18 +1,19 @@
 version: '3.8'
 
 services:
-  # MySQL database container
+  # PostgreSQL database container
   db:
-    image: mysql:8.0
-    container_name: touchx_mysql
+    image: postgres:15-alpine
+    container_name: touchx_postgres
     restart: always
     environment:
-      MYSQL_DATABASE: touchx
-      MYSQL_ROOT_PASSWORD: password
+      POSTGRES_DB: touchx
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
     ports:
-      - "3306:3306"
+      - "5432:5432"
     volumes:
-      - mysql_data:/var/lib/mysql
+      - postgres_data:/var/lib/postgresql/data
     networks:
       - touchx_network
 
@@ -34,10 +35,11 @@ services:
     container_name: touchx_backend
     restart: always
     environment:
-      - DATABASE_URL=mysql+asyncmy://root:JaGadish%402111@localhost:3306/touchx
+      - DATABASE_URL=postgresql+asyncpg://postgres:password@db:5432/touchx
       - REDIS_URL=redis://redis:6379/0
       - MASTER_ENCRYPTION_KEY=4153444647484a4b4c4d4e4f505152535455565758595a5b5c5d5e5f60616263
       - SECRET_KEY=supersecretdevelopmentkeythatsshouldbechangedinproduction1234!
+      - ENABLE_PROMETHEUS=True
     ports:
       - "8000:8000"
     volumes:
@@ -66,8 +68,53 @@ services:
     networks:
       - touchx_network
 
+  # Prometheus metrics collector server
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: touchx_prometheus
+    restart: always
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./backend/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./backend/alert_rules.yml:/etc/prometheus/alert_rules.yml
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - touchx_network
+
+  # Alertmanager notification gateway
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: touchx_alertmanager
+    restart: always
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./backend/alertmanager.yml:/etc/alertmanager/alertmanager.yml
+    networks:
+      - touchx_network
+
+  # Grafana dashboard visualization
+  grafana:
+    image: grafana/grafana:latest
+    container_name: touchx_grafana
+    restart: always
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./backend/grafana/provisioning:/etc/grafana/provisioning
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    depends_on:
+      - prometheus
+    networks:
+      - touchx_network
+
 volumes:
-  mysql_data:
+  postgres_data:
+  grafana_data:
 
 networks:
   touchx_network:

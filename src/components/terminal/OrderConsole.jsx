@@ -98,7 +98,6 @@ export default function OrderConsole({
             <option value="MARKET">Market Execution (LTP)</option>
             <option value="LIMIT">Limit Placement</option>
             <option value="SL">Stop Loss (SL)</option>
-            <option value="SL-M">Stop Loss Market (SL-M)</option>
           </select>
         </div>
 
@@ -117,7 +116,7 @@ export default function OrderConsole({
         </div>
 
         {/* Price (Visible/Mutable depending on Type) */}
-        {orderType !== 'MARKET' && orderType !== 'SL-M' && (
+        {orderType !== 'MARKET' && (
           <div className="mb-3">
             <label className="form-label small text-secondary fw-semibold">Limit Price</label>
             <input 
@@ -132,8 +131,8 @@ export default function OrderConsole({
           </div>
         )}
 
-        {/* Trigger Price (Visible depending on SL/SL-M) */}
-        {(orderType === 'SL' || orderType === 'SL-M') && (
+        {/* Trigger Price (Visible depending on SL) */}
+        {orderType === 'SL' && (
           <div className="mb-3">
             <label className="form-label small text-secondary fw-semibold">Trigger Price</label>
             <input 

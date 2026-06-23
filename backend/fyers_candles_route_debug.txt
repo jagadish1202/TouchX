@@ -1,0 +1,1 @@
+Called with broker_id=brk_c70681dc, symbol=NIFTY, interval=5m, security_id=None

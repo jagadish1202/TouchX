@@ -1,0 +1,61 @@
+export const COLUMN_LABELS = {
+  oiInt: 'OI Int.',
+  oiPct: 'OI %',
+  oi: 'OI',
+  oiChg: 'OI Chg.',
+  delta: 'Delta',
+  theta: 'Theta',
+  gamma: 'Gamma',
+  vega: 'Vega',
+  straddle: 'Straddle',
+  combinedPremium: 'Comb. Prem.',
+  premium: 'Premium',
+  intrinsic: 'Intrinsic',
+  iv: 'IV (Chng.)',
+  ltpPct: 'LTP %',
+  ltpChg: 'LTP Chg',
+  ltp: 'LTP',
+  action: 'Action'
+};
+
+export const DEFAULT_COL_WIDTHS = {
+  oiInt: 75,
+  oiPct: 75,
+  oi: 95,
+  oiChg: 95,
+  delta: 60,
+  theta: 60,
+  gamma: 80,
+  vega: 60,
+  straddle: 75,
+  combinedPremium: 95,
+  premium: 75,
+  intrinsic: 75,
+  iv: 110,
+  ltpPct: 75,
+  ltpChg: 75,
+  ltp: 90,
+  action: 70,
+  strike: 80
+};
+
+export const COL_MIN_WIDTHS = {
+  oiInt: 50,
+  oiPct: 50,
+  oi: 60,
+  oiChg: 60,
+  delta: 40,
+  theta: 40,
+  gamma: 50,
+  vega: 40,
+  straddle: 50,
+  combinedPremium: 60,
+  premium: 50,
+  intrinsic: 50,
+  iv: 70,
+  ltpPct: 50,
+  ltpChg: 50,
+  ltp: 60,
+  action: 50,
+  strike: 60
+};

@@ -9,7 +9,7 @@ async def debug():
         positions = res.scalars().all()
         
         output = []
-        output.append("--- POSITIONS IN MYSQL DATABASE ---")
+        output.append("--- POSITIONS IN POSTGRESQL DATABASE ---")
         for p in positions:
             p_dict = {
                 "id": p.id,

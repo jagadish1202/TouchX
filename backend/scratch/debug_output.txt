@@ -1,0 +1,15 @@
+=== TouchX Broker Diagnostics Startup ===
+Total brokers found in DB: 1
+----------------------------------------
+Broker ID: brk_c9b11aa1
+Name: Dhan
+Client ID: 1109520480
+Status: active
+Token Length: 328
+Contains 'mock': False
+Session Valid: True
+Fetched Funds: {'broker': 'DHAN', 'client_id': '1109520480', 'cash': 83.14, 'collateral': 0.0, 'utilised': 1431.0, 'available': 83.14}
+Fetched Positions count: 2
+Positions: [{'symbol': 'NIFTY-Jun2026-24350-CE', 'exchange': 'NSE', 'type': 'BUY', 'qty': 65, 'is_closed': False, 'avg_price': 9.725, 'current_price': 5.749923076923077, 'pnl': -243.75500000000002, 'day_pnl': -243.75500000000002, 'realized_pnl': 14.624999999999977, 'unrealized_pnl': -258.38, 'multiplier': 1, 'security_id': '50643', 'buy_qty': 130, 'sell_qty': 65, 'buy_avg': 9.725, 'sell_avg': 9.95, 'product': 'MARGIN'}, {'symbol': 'NIFTY-Jun2026-23500-PE', 'exchange': 'NSE', 'type': 'BUY', 'qty': 65, 'is_closed': False, 'avg_price': 11.05, 'current_price': 6.800000000000001, 'pnl': -276.25, 'day_pnl': -276.25, 'realized_pnl': 0.0, 'unrealized_pnl': -276.25, 'multiplier': 1, 'security_id': '50586', 'buy_qty': 65, 'sell_qty': 0, 'buy_avg': 11.05, 'sell_avg': 0.0, 'product': 'MARGIN'}]
+Fetched Holdings count: 0
+Holdings: []

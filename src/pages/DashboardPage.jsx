@@ -7,10 +7,29 @@ import { useAuth } from '../context/AuthContext';
 
 export default function DashboardPage() {
   const navigate = useNavigate();
-  const { brokers, generateDailyToken, generateDhanConsent, deleteBroker } = useAuth();
+  const { brokers, generateDailyToken, generateDhanConsent, generateZerodhaLoginUrl, generateAngelOneLoginUrl, generateUpstoxLoginUrl, generateAliceBlueLoginUrl, generateFyersLoginUrl, generateGrowwLoginUrl, generateGrowwSession, generateZebuLoginUrl, generateFivePaisaLoginUrl, generateKotakNeoLoginUrl, deleteBroker, loadingBrokers, fetchBrokers } = useAuth();
 
   const [selectedConnectedBroker, setSelectedConnectedBroker] = useState(null);
   const [notifications, setNotifications] = useState([]);
+
+  // Dashboard page must strictly load and display in light theme
+  React.useEffect(() => {
+    const originalTheme = localStorage.getItem('touchx_global_theme') || 'light';
+    
+    document.body.classList.add('theme-light');
+    document.body.classList.remove('theme-dark');
+
+    return () => {
+      // Restore user's preferred global theme on navigation away
+      if (originalTheme === 'dark') {
+        document.body.classList.add('theme-dark');
+        document.body.classList.remove('theme-light');
+      } else {
+        document.body.classList.add('theme-light');
+        document.body.classList.remove('theme-dark');
+      }
+    };
+  }, []);
 
   // Toast trigger function
   const triggerToast = (message, type = 'success') => {
@@ -35,21 +54,29 @@ export default function DashboardPage() {
     brokerDetails: b
   }));
 
-  // Standard supported brokers list
-  const standardBrokers = [
-    { name: 'Upstox' },
-    { name: 'Zerodha' },
+  // Data API Given Brokers — brokers that provide their own data API
+  const dataApiBrokers = [
     { name: 'Dhan' },
     { name: 'Angel One' },
-    { name: 'Fyers' },
+    { name: 'Upstox' },
+    { name: 'Zebu' },
     { name: 'Alice Blue' },
-    { name: 'Groww' },
+    { name: 'Zerodha' },
+    { name: 'Fyers' },
     { name: '5Paisa' },
+    { name: 'Kotak Neo' }
+  ];
+
+  // TouchX Data Using Brokers — brokers that use TouchX's data feed
+  const touchxDataBrokers = [
+    { name: 'Groww' },
     { name: 'Motilal Oswal' }
   ];
 
+  const allStandardBrokers = [...dataApiBrokers, ...touchxDataBrokers];
+
   // List standard brokers as available if they don't have any connection yet
-  const nonConnectedBrokersList = standardBrokers
+  const nonConnectedBrokersList = allStandardBrokers
     .filter(sb => !brokers.some(b => normalizeName(b.brokerName) === normalizeName(sb.name)))
     .map((sb, idx) => ({
       id: `non-${idx}`,
@@ -60,17 +87,17 @@ export default function DashboardPage() {
 
   const brokersList = [...connectedBrokersList, ...nonConnectedBrokersList];
 
+  // Helpers to categorize brokers
+  const dataApiBrokerNames = dataApiBrokers.map(b => normalizeName(b.name));
+  const touchxDataBrokerNames = touchxDataBrokers.map(b => normalizeName(b.name));
+
   const handleAddBroker = () => {
     navigate('/brokers');
   };
 
-  const handleRefresh = () => {
-    // Generate daily token mock for all connected brokers to turn them active
-    brokers.forEach(b => {
-      if (b.status !== 'active') {
-        generateDailyToken(b.id);
-      }
-    });
+  const handleRefresh = async () => {
+    // Re-fetch broker data from backend (picks up auto-expiry status changes)
+    await fetchBrokers();
   };
 
   const handleConnectBroker = (id) => {
@@ -101,12 +128,58 @@ export default function DashboardPage() {
       </div> */}
 
       {/* 3. Modular Interactive Brokers Grid */}
-      <BrokerGrid 
-        brokersList={brokersList}
-        onAddBroker={handleAddBroker}
-        onRefresh={handleRefresh}
-        onConnectBroker={handleConnectBroker}
-      />
+      {loadingBrokers ? (
+        <div 
+          className="card p-5 text-center d-flex flex-column align-items-center justify-content-center"
+          style={{
+            backgroundColor: 'var(--bg-white)',
+            borderRadius: '16px',
+            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.02)',
+            border: '1px solid var(--border)',
+            minHeight: '350px'
+          }}
+        >
+          <div 
+            className="spinner-border mb-3" 
+            role="status"
+            style={{ 
+              color: 'var(--primary)', 
+              width: '3.5rem', 
+              height: '3.5rem',
+              borderWidth: '0.25em'
+            }}
+          >
+            <span className="visually-hidden">Loading...</span>
+          </div>
+          <h5 className="fw-semibold text-secondary" style={{ fontFamily: 'Space Grotesk, sans-serif' }}>
+            Fetching configured brokers...
+          </h5>
+          <p className="small text-muted mb-0">Securing environment keys</p>
+        </div>
+      ) : (
+        <BrokerGrid 
+          brokersList={brokersList}
+          dataApiBrokerNames={dataApiBrokerNames}
+          touchxDataBrokerNames={touchxDataBrokerNames}
+          normalizeName={normalizeName}
+          onAddBroker={handleAddBroker}
+          onRefresh={handleRefresh}
+          onConnectBroker={handleConnectBroker}
+          onGenerateToken={generateDailyToken}
+          onDhanGenerateConsent={generateDhanConsent}
+          onZerodhaGenerateLoginUrl={generateZerodhaLoginUrl}
+          onAngelOneGenerateLoginUrl={generateAngelOneLoginUrl}
+          onUpstoxGenerateLoginUrl={generateUpstoxLoginUrl}
+          onAliceBlueGenerateLoginUrl={generateAliceBlueLoginUrl}
+          onFyersGenerateLoginUrl={generateFyersLoginUrl}
+          onGrowwGenerateLoginUrl={generateGrowwLoginUrl}
+          onGrowwGenerateSession={generateGrowwSession}
+          onZebuGenerateLoginUrl={generateZebuLoginUrl}
+          onFivePaisaGenerateLoginUrl={generateFivePaisaLoginUrl}
+          onKotakNeoGenerateLoginUrl={generateKotakNeoLoginUrl}
+          triggerToast={triggerToast}
+        />
+      )}
 
       {/* Credentials Inspection & Management Modal */}
       {selectedConnectedBroker && (
@@ -115,6 +188,16 @@ export default function DashboardPage() {
           onClose={() => setSelectedConnectedBroker(null)}
           onGenerateToken={generateDailyToken}
           onDhanGenerateConsent={generateDhanConsent}
+          onZerodhaGenerateLoginUrl={generateZerodhaLoginUrl}
+          onAngelOneGenerateLoginUrl={generateAngelOneLoginUrl}
+          onUpstoxGenerateLoginUrl={generateUpstoxLoginUrl}
+          onAliceBlueGenerateLoginUrl={generateAliceBlueLoginUrl}
+          onFyersGenerateLoginUrl={generateFyersLoginUrl}
+          onGrowwGenerateLoginUrl={generateGrowwLoginUrl}
+          onGrowwGenerateSession={generateGrowwSession}
+          onZebuGenerateLoginUrl={generateZebuLoginUrl}
+          onFivePaisaGenerateLoginUrl={generateFivePaisaLoginUrl}
+          onKotakNeoGenerateLoginUrl={generateKotakNeoLoginUrl}
           onRemove={deleteBroker}
           triggerToast={triggerToast}
         />

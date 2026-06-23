@@ -11,7 +11,7 @@ function CloseAll({ onClick, disabled = false }) {
         border: '1px solid #d33b3bff',
         background: 'rgba(211, 59, 59, 0.03)',
         borderRadius: '4px',
-        padding: '4px 10px',
+        padding: '1px 2px',
         fontSize: '14px',
         fontWeight: '700',
         letterSpacing: '0.5px',
@@ -31,7 +31,7 @@ function CloseAll({ onClick, disabled = false }) {
       }}
     >
       <i className="fa-solid fa-ban"></i>
-      Close All Positions
+      Exit All Positions
     </button>
   );
 }

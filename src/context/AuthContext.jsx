@@ -15,9 +15,11 @@ export const AuthProvider = ({ children }) => {
   });
 
   const [brokers, setBrokers] = useState([]);
+  const [loadingBrokers, setLoadingBrokers] = useState(true);
 
   // Fetch brokers from backend
   const fetchBrokers = useCallback(async () => {
+    setLoadingBrokers(true);
     try {
       const res = await api.get('/api/v1/brokers');
       if (res.success && res.brokers) {
@@ -43,6 +45,8 @@ export const AuthProvider = ({ children }) => {
       }
     } catch (err) {
       console.error("Failed to fetch brokers:", err);
+    } finally {
+      setLoadingBrokers(false);
     }
   }, []);
 
@@ -66,11 +70,15 @@ export const AuthProvider = ({ children }) => {
           }
         } catch (err) {
           console.error("Session verification failed on mount:", err);
-          // Don't immediately log out on mount failure to prevent aggressive logout on refresh/temporary errors
-          // if (err.status === 401) {
-          //   logout();
-          // }
+          // Only log out if the backend explicitly reports 401 Unauthorized
+          if (err.status === 401) {
+            logout();
+          }
+        } finally {
+          setLoadingBrokers(false);
         }
+      } else {
+        setLoadingBrokers(false);
       }
     };
     verifySession();
@@ -118,6 +126,10 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     const res = await api.post('/api/v1/auth/login', { email, password });
     if (res.success) {
+      // Clear any previous dev authorization
+      localStorage.removeItem('touchx_dev_authorized');
+      sessionStorage.removeItem('touchx_dev_authorized');
+
       // Use the api's internal token setting which handles expiration tracking
       // The login endpoint already returns the tokens, so we need to set them properly
       localStorage.setItem('touchx_access_token', res.access_token);
@@ -130,7 +142,7 @@ export const AuthProvider = ({ children }) => {
             window.atob(
               res.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
             )
-          ).split('').map(function(c) {
+          ).split('').map(function (c) {
             return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
           }).join('')
         );
@@ -172,12 +184,8 @@ export const AuthProvider = ({ children }) => {
       mobile_number: mobileNumber,
       password: password
     });
-    
-    if (res.success) {
-      // Auto-login after successful registration
-      return await login(email, password);
-    }
-    return false;
+
+    return !!res.success;
   };
 
   const logout = () => {
@@ -189,6 +197,8 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('touchx_access_token');
     localStorage.removeItem('touchx_refresh_token');
     localStorage.removeItem('touchx_access_token_expiresAt');
+    localStorage.removeItem('touchx_dev_authorized');
+    sessionStorage.removeItem('touchx_dev_authorized');
   };
 
   const updateUser = (updatedDetails) => {
@@ -211,6 +221,7 @@ export const AuthProvider = ({ children }) => {
     setSubscription({ active: false, plan: 'Free', endsAt: null });
     setBrokers([]);
     localStorage.clear();
+    sessionStorage.clear();
   };
 
   const updateSubscription = (plan, durationDays) => {
@@ -318,6 +329,307 @@ export const AuthProvider = ({ children }) => {
     return res;
   };
 
+  const generateZerodhaLoginUrl = async (brokerId) => {
+    const res = await api.post(`/api/v1/brokers/${brokerId}/zerodha/login-url`);
+    if (res.success && res.login_url) {
+      // Save brokerId to localStorage so the callback page can use it
+      localStorage.setItem('zerodha_pending_broker_id', brokerId);
+      return res;
+    }
+    throw new Error(res.message || 'Failed to generate Zerodha login URL');
+  };
+
+  const consumeZerodhaRequestToken = async (brokerId, requestToken) => {
+    const res = await api.post(`/api/v1/brokers/${brokerId}/zerodha/generate-session`, { request_token: requestToken });
+    if (res.success && res.broker) {
+      setBrokers(prev => prev.map(b => {
+        if (b.id === brokerId) {
+          return {
+            ...b,
+            accessToken: res.broker.access_token,
+            status: res.broker.status,
+            tokenGeneratedAt: res.broker.token_generated_at,
+            tokenExpiresAt: res.broker.token_expires_at
+          };
+        }
+        return b;
+      }));
+      // Clean up localStorage
+      localStorage.removeItem('zerodha_pending_broker_id');
+    }
+    return res;
+  };
+
+  const generateUpstoxLoginUrl = async (brokerId) => {
+    const res = await api.post(`/api/v1/brokers/${brokerId}/upstox/login-url`);
+    if (res.success && res.login_url) {
+      // Save brokerId to localStorage so the callback page can use it
+      localStorage.setItem('upstox_pending_broker_id', brokerId);
+      return res;
+    }
+    throw new Error(res.message || 'Failed to generate Upstox login URL');
+  };
+
+  const consumeUpstoxCode = async (brokerId, code) => {
+    const res = await api.post(`/api/v1/brokers/${brokerId}/upstox/generate-session`, { code: code });
+    if (res.success && res.broker) {
+      setBrokers(prev => prev.map(b => {
+        if (b.id === brokerId) {
+          return {
+            ...b,
+            accessToken: res.broker.access_token,
+            status: res.broker.status,
+            tokenGeneratedAt: res.broker.token_generated_at,
+            tokenExpiresAt: res.broker.token_expires_at
+          };
+        }
+        return b;
+      }));
+      // Clean up localStorage
+      localStorage.removeItem('upstox_pending_broker_id');
+    }
+    return res;
+  };
+
+  const generateAngelOneLoginUrl = async (brokerId) => {
+    const res = await api.post(`/api/v1/brokers/${brokerId}/angelone/login-url`);
+    if (res.success && res.login_url) {
+      // Save brokerId to localStorage so the callback page can use it
+      localStorage.setItem('angelone_pending_broker_id', brokerId);
+      return res;
+    }
+    throw new Error(res.message || 'Failed to generate Angel One login URL');
+  };
+
+  const consumeAngelOneTokens = async (brokerId, authToken, feedToken) => {
+    const res = await api.post(`/api/v1/brokers/${brokerId}/angelone/consume-tokens`, {
+      auth_token: authToken,
+      feed_token: feedToken
+    });
+    if (res.success && res.broker) {
+      setBrokers(prev => prev.map(b => {
+        if (b.id === brokerId) {
+          return {
+            ...b,
+            accessToken: res.broker.access_token,
+            dataAccessToken: res.broker.data_access_token,
+            status: res.broker.status,
+            tokenGeneratedAt: res.broker.token_generated_at,
+            tokenExpiresAt: res.broker.token_expires_at
+          };
+        }
+        return b;
+      }));
+      // Clean up localStorage
+      localStorage.removeItem('angelone_pending_broker_id');
+    }
+    return res;
+  };
+
+  const generateAliceBlueLoginUrl = async (brokerId) => {
+    const res = await api.post(`/api/v1/brokers/${brokerId}/aliceblue/login-url`);
+    if (res.success && res.login_url) {
+      localStorage.setItem('aliceblue_pending_broker_id', brokerId);
+      return res;
+    }
+    throw new Error(res.message || 'Failed to generate Alice Blue login URL');
+  };
+
+  const consumeAliceBlueCode = async (brokerId, authCode, userId) => {
+    const res = await api.post(`/api/v1/brokers/${brokerId}/aliceblue/generate-session`, {
+      auth_code: authCode,
+      user_id: userId
+    });
+    if (res.success && res.broker) {
+      setBrokers(prev => prev.map(b => {
+        if (b.id === brokerId) {
+          return {
+            ...b,
+            accessToken: res.broker.access_token,
+            status: res.broker.status,
+            tokenGeneratedAt: res.broker.token_generated_at,
+            tokenExpiresAt: res.broker.token_expires_at
+          };
+        }
+        return b;
+      }));
+      localStorage.removeItem('aliceblue_pending_broker_id');
+    }
+    return res;
+  };
+
+  const generateFyersLoginUrl = async (brokerId) => {
+    const res = await api.post(`/api/v1/brokers/${brokerId}/fyers/login-url`);
+    if (res.success && res.login_url) {
+      localStorage.setItem('fyers_pending_broker_id', brokerId);
+      return res;
+    }
+    throw new Error(res.message || 'Failed to generate Fyers login URL');
+  };
+
+  const consumeFyersCode = async (brokerId, authCode) => {
+    const res = await api.post(`/api/v1/brokers/${brokerId}/fyers/generate-session`, {
+      auth_code: authCode
+    });
+    if (res.success && res.broker) {
+      setBrokers(prev => prev.map(b => {
+        if (b.id === brokerId) {
+          return {
+            ...b,
+            accessToken: res.broker.access_token,
+            status: res.broker.status,
+            tokenGeneratedAt: res.broker.token_generated_at,
+            tokenExpiresAt: res.broker.token_expires_at
+          };
+        }
+        return b;
+      }));
+      localStorage.removeItem('fyers_pending_broker_id');
+    }
+    return res;
+  };
+
+  const generateGrowwLoginUrl = async (brokerId) => {
+    const res = await api.post(`/api/v1/brokers/${brokerId}/groww/login-url`);
+    if (res.success && res.login_url) {
+      return res;
+    }
+    throw new Error(res.message || 'Failed to generate Groww developer URL');
+  };
+
+  const generateGrowwSession = async (brokerId) => {
+    const res = await api.post(`/api/v1/brokers/${brokerId}/groww/generate-session`, {});
+    if (res.success && res.broker) {
+      setBrokers(prev => prev.map(b => {
+        if (b.id === brokerId) {
+          return {
+            ...b,
+            accessToken: res.broker.access_token,
+            status: res.broker.status,
+            tokenGeneratedAt: res.broker.token_generated_at,
+            tokenExpiresAt: res.broker.token_expires_at
+          };
+        }
+        return b;
+      }));
+    }
+    return res;
+  };
+
+  const consumeGrowwCode = async (brokerId, authCode) => {
+    const res = await api.post(`/api/v1/brokers/${brokerId}/groww/generate-session`, {
+      auth_code: authCode
+    });
+    if (res.success && res.broker) {
+      setBrokers(prev => prev.map(b => {
+        if (b.id === brokerId) {
+          return {
+            ...b,
+            accessToken: res.broker.access_token,
+            status: res.broker.status,
+            tokenGeneratedAt: res.broker.token_generated_at,
+            tokenExpiresAt: res.broker.token_expires_at
+          };
+        }
+        return b;
+      }));
+      localStorage.removeItem('groww_pending_broker_id');
+    }
+    return res;
+  };
+
+  const generateZebuLoginUrl = async (brokerId) => {
+    const res = await api.post(`/api/v1/brokers/${brokerId}/zebu/login-url`);
+    if (res.success && res.login_url) {
+      localStorage.setItem('zebu_pending_broker_id', brokerId);
+      return res;
+    }
+    throw new Error(res.message || 'Failed to generate Zebu login URL');
+  };
+
+  const consumeZebuCode = async (brokerId, code) => {
+    const res = await api.post(`/api/v1/brokers/${brokerId}/zebu/generate-session`, {
+      code: code
+    });
+    if (res.success && res.broker) {
+      setBrokers(prev => prev.map(b => {
+        if (b.id === brokerId) {
+          return {
+            ...b,
+            accessToken: res.broker.access_token,
+            status: res.broker.status,
+            tokenGeneratedAt: res.broker.token_generated_at,
+            tokenExpiresAt: res.broker.token_expires_at
+          };
+        }
+        return b;
+      }));
+      localStorage.removeItem('zebu_pending_broker_id');
+    }
+    return res;
+  };
+
+  const generateFivePaisaLoginUrl = async (brokerId) => {
+    const res = await api.post(`/api/v1/brokers/${brokerId}/fivepaisa/login-url`);
+    if (res.success && res.login_url) {
+      localStorage.setItem('fivepaisa_pending_broker_id', brokerId);
+      return res;
+    }
+    throw new Error(res.message || 'Failed to generate 5Paisa login URL');
+  };
+
+  const consumeFivePaisaCode = async (brokerId, requestToken) => {
+    const res = await api.post(`/api/v1/brokers/${brokerId}/fivepaisa/generate-session`, {
+      request_token: requestToken
+    });
+    if (res.success && res.broker) {
+      setBrokers(prev => prev.map(b => {
+        if (b.id === brokerId) {
+          return {
+            ...b,
+            accessToken: res.broker.access_token,
+            status: res.broker.status,
+            tokenGeneratedAt: res.broker.token_generated_at,
+            tokenExpiresAt: res.broker.token_expires_at
+          };
+        }
+        return b;
+      }));
+      localStorage.removeItem('fivepaisa_pending_broker_id');
+    }
+    return res;
+  };
+
+  const generateKotakNeoLoginUrl = async (brokerId) => {
+    // Kotak Neo uses TOTP+MPIN login (no OAuth redirect), so this is a placeholder
+    // The actual login is done via KotakNeoTokenModal which calls the backend directly
+    localStorage.setItem('kotakneo_pending_broker_id', brokerId);
+    return { success: true, broker_id: brokerId };
+  };
+
+  const consumeKotakNeoCode = async (brokerId, code) => {
+    const res = await api.post(`/api/v1/brokers/${brokerId}/kotakneo/generate-session`, {
+      code
+    });
+    if (res.success && res.broker) {
+      setBrokers(prev => prev.map(b => {
+        if (b.id === brokerId) {
+          return {
+            ...b,
+            accessToken: res.broker.access_token,
+            status: res.broker.status,
+            tokenGeneratedAt: res.broker.token_generated_at,
+            tokenExpiresAt: res.broker.token_expires_at
+          };
+        }
+        return b;
+      }));
+      localStorage.removeItem('kotakneo_pending_broker_id');
+    }
+    return res;
+  };
+
+
   // Helper method to get active Dhan broker's access token
   const getDhanAccessToken = () => {
     const dhanBroker = brokers.find(b => b.brokerName.toLowerCase() === 'dhan' && b.status === 'active');
@@ -330,11 +642,28 @@ export const AuthProvider = ({ children }) => {
     return dhanBroker ? dhanBroker.id : null;
   };
 
+  // Helper method to get active broker's access token by ID (or first active broker if not specified)
+  const getActiveBrokerToken = (brokerId) => {
+    const broker = brokerId
+      ? brokers.find(b => b.id === brokerId && b.status === 'active')
+      : brokers.find(b => b.status === 'active');
+    return broker ? broker.accessToken : null;
+  };
+
+  // Helper method to get active broker name by ID (or first active broker if not specified)
+  const getActiveBrokerName = (brokerId) => {
+    const broker = brokerId
+      ? brokers.find(b => b.id === brokerId && b.status === 'active')
+      : brokers.find(b => b.status === 'active');
+    return broker ? broker.brokerName : null;
+  };
+
   return (
     <AuthContext.Provider value={{
       user,
       subscription,
       brokers,
+      loadingBrokers,
       login,
       signup,
       logout,
@@ -347,9 +676,30 @@ export const AuthProvider = ({ children }) => {
       generateDailyToken,
       generateDhanConsent,
       consumeDhanConsent,
+      generateZerodhaLoginUrl,
+      consumeZerodhaRequestToken,
+      generateUpstoxLoginUrl,
+      consumeUpstoxCode,
+      generateAngelOneLoginUrl,
+      consumeAngelOneTokens,
+      generateAliceBlueLoginUrl,
+      consumeAliceBlueCode,
+      generateFyersLoginUrl,
+      consumeFyersCode,
+      generateGrowwLoginUrl,
+      generateGrowwSession,
+      consumeGrowwCode,
+      generateZebuLoginUrl,
+      consumeZebuCode,
+      generateFivePaisaLoginUrl,
+      consumeFivePaisaCode,
+      generateKotakNeoLoginUrl,
+      consumeKotakNeoCode,
       fetchBrokers,
       getDhanAccessToken,
-      getDhanBrokerId
+      getDhanBrokerId,
+      getActiveBrokerToken,
+      getActiveBrokerName
     }}>
       {children}
     </AuthContext.Provider>

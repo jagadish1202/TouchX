@@ -1,0 +1,6 @@
+Total Rows (excluding header): 131752
+Headers: ['instrument_token', 'exchange_token', 'tradingsymbol', 'name', 'last_price', 'expiry', 'strike', 'tick_size', 'lot_size', 'instrument_type', 'segment', 'exchange']
+Exchanges: {'BFO': 5212, 'BSE': 12575, 'CDS': 8887, 'NSE': 9861, 'MCX': 15970, 'NSEIX': 1, 'GLOBAL': 12, 'NCO': 32716, 'NFO': 46518}
+Segments: {'BFO-FUT': 12, 'BFO-OPT': 5200, 'BSE': 12502, 'CDS-FUT': 147, 'CDS-OPT': 8740, 'INDICES': 233, 'MCX-FUT': 151, 'MCX-OPT': 15808, 'NCO': 27, 'NCO-FUT': 135, 'NCO-OPT': 32554, 'NFO-FUT': 644, 'NFO-OPT': 45874, 'NSE': 9725}
+NIFTY occurrences: 6043
+INFY occurrences: 475

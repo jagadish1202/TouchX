@@ -42,7 +42,6 @@ export default function ProfileInfo() {
           <h4 className="fw-bold mb-1 text-dark" style={{ fontFamily: 'Space Grotesk, sans-serif' }}>
             Profile Details
           </h4>
-          <span className="badge-teal" style={{ fontSize: '0.7rem' }}>Authorized Trader</span>
         </div>
       </div>
 

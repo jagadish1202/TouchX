@@ -6,7 +6,6 @@ import AuthLayout from '../components/auth/AuthLayout';
 import AuthCard from '../components/auth/AuthCard';
 import AuthInput from '../components/auth/AuthInput';
 import AuthButton from '../components/auth/AuthButton';
-import AuthSocialLogin from '../components/auth/AuthSocialLogin';
 
 export default function SignupPage() {
   const [fullName, setFullName] = useState('');
@@ -22,13 +21,15 @@ export default function SignupPage() {
   const navigate = useNavigate();
 
   const [theme, setTheme] = useState(() => {
-    return localStorage.getItem('touchx_global_theme') || 'dark';
+    const isManuallySet = localStorage.getItem('touchx_theme_manually_set') === 'true';
+    return isManuallySet ? (localStorage.getItem('touchx_global_theme') || 'light') : 'light';
   });
 
   const toggleTheme = () => {
     const nextTheme = theme === 'dark' ? 'light' : 'dark';
     setTheme(nextTheme);
     localStorage.setItem('touchx_global_theme', nextTheme);
+    localStorage.setItem('touchx_theme_manually_set', 'true');
     if (nextTheme === 'dark') {
       document.body.classList.add('theme-dark');
       document.body.classList.remove('theme-light');
@@ -85,12 +86,17 @@ export default function SignupPage() {
 
     setIsLoading(true);
     try {
-      // Perform live signup and automatic login
+      // Perform live signup
       const success = await signup(fullName, email, mobileNumber, password);
       if (success) {
-        navigate('/dashboard');
+        navigate('/login', {
+          state: {
+            signupSuccess: 'Your account was created successfully! Please log in.',
+            email: email
+          }
+        });
       } else {
-        setError('Signup was successful, but auto-login failed. Please try logging in manually.');
+        setError('Signup failed. Please check your details and try again.');
       }
     } catch (err) {
       setError(err.message || 'System signup error. Please try again.');
@@ -162,9 +168,6 @@ export default function SignupPage() {
             Start your free trial & experience low-latency trades
           </p>
         </div>
-
-        {/* Component-Based Social Register Options */}
-        <AuthSocialLogin dividerText="OR" />
 
         {error && (
           <div 

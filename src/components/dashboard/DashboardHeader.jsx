@@ -6,7 +6,7 @@ export default function DashboardHeader() {
       <h1 
         className="fw-bold mb-0" 
         style={{ 
-          fontSize: '2.5rem', 
+          fontSize: 'clamp(1.8rem, 5vw, 2.5rem)', 
           fontFamily: "'Space Grotesk', sans-serif", 
           color: 'var(--text-dark)',
           letterSpacing: '-0.02em'
@@ -14,7 +14,7 @@ export default function DashboardHeader() {
       >
         Trading Dashboard
       </h1>
-      <p className="mb-0" style={{ fontSize: '1.1rem', color: 'var(--text-medium)' }}>
+      <p className="mb-0" style={{ fontSize: 'clamp(0.95rem, 3vw, 1.1rem)', color: 'var(--text-medium)' }}>
         Welcome to Touch X - Your advanced trading platform
       </p>
     </div>

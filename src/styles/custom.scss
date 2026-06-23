@@ -1,15 +1,15 @@
-@import url('https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,1..1000&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Google+Sans+Flex:opsz,wght@6..144,1..1000&family=Nunito+Sans:ital,opsz,wght@0,6..12,200..1000;1,6..12,200..1000&display=swap');
+@import url('https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css');
 
 // Overriding default theme variables to use a premium light mint-teal system
 $body-bg: #eef6f6;
 $body-color: #0b4a4b;
 
-$primary: #008080;      // Premium Teal
-$secondary: #546E6F;    // Readable muted text (was #e0f2f1 which was invisible)
-$success: #00bfa5;      // Profit accent
-$danger: #ef5350;       // Crimson danger
-$warning: #ff8a65;      // Amber warning
+$primary: #008080; // Premium Teal
+$secondary: #546E6F; // Readable muted text (was #e0f2f1 which was invisible)
+$success: #00bfa5; // Profit accent
+$danger: #ef5350; // Crimson danger
+$warning: #ff8a65; // Amber warning
 $info: #4db6ac;
 
 $theme-colors: (
@@ -40,30 +40,70 @@ $neon-teal-glow: rgba(0, 128, 128, 0.08);
   --accent-light: #4DB6AC;
   --danger: #EF5350;
   --warning: #FF8A65;
+  --green: #0ca975;
+  --red: #d66c6c;
   --text-dark: #0b4a4b;
   --text-medium: #37474F;
   --text-light: #78909C;
   --border: #B2DFDB;
   --bg-light: #E0F2F1;
   --bg-white: #FFFFFF;
+  --logo-bg: #FFFFFF;
   --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
   --radius: 12px;
   --radius-sm: 8px;
 }
 
+html {
+  scroll-behavior: smooth;
+
+  &.snap-enabled {
+    scroll-snap-type: y mandatory;
+  }
+}
+
+.snap-section {
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
 // --- Global UI Redefinition ---
 body {
   background: var(--bg-light) !important;
   color: var(--text-dark) !important;
-  font-family: "Google Sans Flex", -apple-system, sans-serif !important;
+  font-family: 'Nunito Sans', 'Google Sans Flex', 'DM Sans', sans-serif !important;
   overflow-x: hidden;
   letter-spacing: -0.01em;
 }
 
-body, h1, h2, h3, h4, h5, h6, p, span, a, button, input, select, textarea, td, th, div, li, label, option {
+body,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p,
+span,
+a,
+button,
+input,
+select,
+textarea,
+td,
+th,
+div,
+li,
+label,
+option,
+strong,
+small,
+b,
+i,
+em {
   &:not(.fa-solid):not(.fa-brands):not(.fa-regular):not(.fa):not([class*="fa-"]) {
-    font-family: "Google Sans Flex", sans-serif !important;
+    font-family: 'Nunito Sans', 'Google Sans Flex', 'DM Sans', sans-serif !important;
     font-optical-sizing: auto;
     font-variation-settings: "slnt" 0, "wdth" 100, "GRAD" 0, "ROND" 0;
   }
@@ -90,7 +130,8 @@ body, h1, h2, h3, h4, h5, h6, p, span, a, button, input, select, textarea, td, t
   color: var(--text-light) !important;
 }
 
-.small, small {
+.small,
+small {
   font-size: 0.9rem !important;
 }
 
@@ -99,13 +140,16 @@ body, h1, h2, h3, h4, h5, h6, p, span, a, button, input, select, textarea, td, t
   width: 6px;
   height: 6px;
 }
+
 ::-webkit-scrollbar-track {
   background: #eef6f6;
 }
+
 ::-webkit-scrollbar-thumb {
   background: #b2dfdb;
   border-radius: 4px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: $primary;
 }
@@ -148,7 +192,6 @@ body, h1, h2, h3, h4, h5, h6, p, span, a, button, input, select, textarea, td, t
     padding: 1.1rem 1.5rem;
     font-weight: 600;
     color: $primary;
-    font-family: 'Space Grotesk', sans-serif;
     letter-spacing: -0.01em;
   }
 }
@@ -247,6 +290,7 @@ body, h1, h2, h3, h4, h5, h6, p, span, a, button, input, select, textarea, td, t
   @media (max-width: 991.98px) {
     transform: translateX(-100%);
     box-shadow: 15px 0 30px rgba(0, 0, 0, 0.5);
+
     &.active {
       transform: translateX(0);
     }
@@ -259,7 +303,6 @@ body, h1, h2, h3, h4, h5, h6, p, span, a, button, input, select, textarea, td, t
     margin-bottom: 0.6rem;
     font-weight: 500;
     transition: all 0.25s ease;
-    font-family: 'Space Grotesk', sans-serif;
 
     i {
       width: 22px;
@@ -272,6 +315,7 @@ body, h1, h2, h3, h4, h5, h6, p, span, a, button, input, select, textarea, td, t
     &:hover {
       color: $primary;
       background: rgba($primary, 0.04);
+
       i {
         transform: scale(1.15);
       }
@@ -315,7 +359,6 @@ body, h1, h2, h3, h4, h5, h6, p, span, a, button, input, select, textarea, td, t
     font-size: 0.72rem;
     letter-spacing: 0.08em;
     padding: 1.1rem 1.25rem;
-    font-family: 'Space Grotesk', sans-serif;
   }
 
   tbody td {
@@ -328,6 +371,7 @@ body, h1, h2, h3, h4, h5, h6, p, span, a, button, input, select, textarea, td, t
 
   tbody tr {
     transition: all 0.2s ease;
+
     &:hover td {
       background-color: rgba(0, 128, 128, 0.015);
     }
@@ -346,13 +390,23 @@ body, h1, h2, h3, h4, h5, h6, p, span, a, button, input, select, textarea, td, t
 }
 
 @keyframes neon-glow-green {
-  0% { text-shadow: 0 0 2px rgba($success, 0.1), 0 0 4px rgba($success, 0.05); }
-  100% { text-shadow: 0 0 8px rgba($success, 0.7), 0 0 15px rgba($success, 0.3); }
+  0% {
+    text-shadow: 0 0 2px rgba($success, 0.1), 0 0 4px rgba($success, 0.05);
+  }
+
+  100% {
+    text-shadow: 0 0 8px rgba($success, 0.7), 0 0 15px rgba($success, 0.3);
+  }
 }
 
 @keyframes neon-glow-red {
-  0% { text-shadow: 0 0 2px rgba($danger, 0.1), 0 0 4px rgba($danger, 0.05); }
-  100% { text-shadow: 0 0 8px rgba($danger, 0.7), 0 0 15px rgba($danger, 0.3); }
+  0% {
+    text-shadow: 0 0 2px rgba($danger, 0.1), 0 0 4px rgba($danger, 0.05);
+  }
+
+  100% {
+    text-shadow: 0 0 8px rgba($danger, 0.7), 0 0 15px rgba($danger, 0.3);
+  }
 }
 
 // Custom Glass overlay elements for layouts
@@ -362,7 +416,8 @@ body, h1, h2, h3, h4, h5, h6, p, span, a, button, input, select, textarea, td, t
 }
 
 // Modernizing standard Bootstrap Form Controls
-.form-control, .form-select {
+.form-control,
+.form-select {
   background-color: #ffffff;
   border: 1.5px solid $obsidian-border;
   color: #0b4a4b;
@@ -430,7 +485,8 @@ body, h1, h2, h3, h4, h5, h6, p, span, a, button, input, select, textarea, td, t
 // --- PREMIUM DUAL DARK / LIGHT SYSTEM ---
 // ==========================================
 
-body.theme-dark, .dark-theme {
+body.theme-dark,
+.dark-theme {
   background-color: var(--bg-light) !important;
   color: var(--text-medium) !important;
 
@@ -443,23 +499,26 @@ body.theme-dark, .dark-theme {
   --accent-light: #2c7580;
   --danger: #F44336;
   --warning: #FF9800;
+  --green: #0ca975;
+  --red: #d66c6c;
   --text-dark: #FFFFFF;
   --text-medium: #E0E0E0;
   --text-light: #B0B0B0;
   --border: #424242;
   --bg-light: #121212;
   --bg-white: #1E1E1E;
+  --logo-bg: #E2E8F0;
   --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -1px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.6), 0 4px 6px -2px rgba(0, 0, 0, 0.5);
 
   // Global override for HTML headings & elements with bootstrap dark color utilities
-  .text-dark, 
-  h1.text-dark, 
-  h2.text-dark, 
-  h3.text-dark, 
-  h4.text-dark, 
-  h5.text-dark, 
-  h6.text-dark, 
+  .text-dark,
+  h1.text-dark,
+  h2.text-dark,
+  h3.text-dark,
+  h4.text-dark,
+  h5.text-dark,
+  h6.text-dark,
   .modal-title,
   .accordion-button:not(.collapsed) {
     color: var(--text-dark) !important;
@@ -486,7 +545,7 @@ body.theme-dark, .dark-theme {
     box-shadow: var(--shadow-lg) !important;
 
     .card-header-premium {
-      background: linear-gradient(90deg, var(--bg-light) 0%, rgba(0,0,0,0.6) 100%) !important;
+      background: linear-gradient(90deg, var(--bg-light) 0%, rgba(0, 0, 0, 0.6) 100%) !important;
       border-bottom: 1px solid var(--border) !important;
       color: var(--primary) !important;
     }
@@ -528,17 +587,19 @@ body.theme-dark, .dark-theme {
     box-shadow: var(--shadow-lg) !important;
   }
 
-  .modal-header, .modal-footer {
+  .modal-header,
+  .modal-footer {
     border-color: var(--border) !important;
   }
 
   .modal-backdrop {
     background-color: var(--bg-light) !important;
-    opacity: 0.75 !important;
+    opacity: 0.25 !important;
   }
 
   // Inputs, Forms & Select Boxes
-  .form-control, .form-select {
+  .form-control,
+  .form-select {
     background-color: var(--bg-light) !important;
     border-color: var(--border) !important;
     color: var(--text-dark) !important;
@@ -569,7 +630,7 @@ body.theme-dark, .dark-theme {
       background-color: var(--primary) !important;
       border-color: var(--primary) !important;
     }
-    
+
     &:focus {
       border-color: var(--primary) !important;
       box-shadow: 0 0 0 0.25rem rgba(42, 179, 179, 0.25) !important;
@@ -595,7 +656,12 @@ body.theme-dark, .dark-theme {
     background-color: transparent !important;
     color: var(--text-dark) !important;
 
-    thead, tbody, tfoot, tr, td, th {
+    thead,
+    tbody,
+    tfoot,
+    tr,
+    td,
+    th {
       background-color: transparent !important;
       color: var(--text-dark) !important;
       border-color: var(--border) !important;
@@ -614,7 +680,7 @@ body.theme-dark, .dark-theme {
 
     .dropdown-item {
       color: var(--text-medium) !important;
-      
+
       &:hover {
         background-color: var(--primary-dark) !important;
         color: var(--text-dark) !important;
@@ -659,3 +725,213 @@ body.theme-dark, .dark-theme {
 
 @import "trading_window.scss";
 
+// --- Theme-Aware Logo Adaptations ---
+
+// Dhan Logo Override
+// Light theme: invert white background/text, keep brand green
+body:not(.theme-dark) .logo-dhan img {
+  filter: invert(1) hue-rotate(180deg) !important;
+}
+
+// Dark theme: use Dhan's premium dark navy background for the logo
+body.theme-dark .logo-dhan {
+  background-color: #191e29 !important;
+}
+
+body.theme-dark .logo-dhan img {
+  filter: none !important;
+}
+
+// Fyers Logo Override (Light theme: white background with dark inverted logo; Dark theme: dark background with original white logo)
+body:not(.theme-dark) .logo-fyers {
+  background-color: var(--logo-bg) !important;
+}
+
+body:not(.theme-dark) .logo-fyers img {
+  filter: invert(1) !important;
+}
+
+body.theme-dark .logo-fyers {
+  background-color: #0F141A !important;
+}
+
+body.theme-dark .logo-fyers img {
+  filter: none !important;
+}
+
+// Kotak Neo Logo Override
+.logo-kotakneo {
+  color: var(--text) !important;
+}
+
+body.theme-dark .logo-kotakneo {
+  background-color: #0F141A !important;
+}
+
+// Under Development Page custom styles
+@import 'under_development.scss';
+
+// Premium Transitions & Animations
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeInScaleUp {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(20px);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes pulseGlow {
+
+  0%,
+  100% {
+    box-shadow: 0 0 15px rgba(16, 124, 130, 0.2);
+  }
+
+  50% {
+    box-shadow: 0 0 30px rgba(16, 124, 130, 0.5);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  opacity: 0;
+}
+
+.animate-fade-in-scale {
+  animation: fadeInScaleUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  opacity: 0;
+}
+
+// Stagger delays
+.delay-100 {
+  animation-delay: 100ms !important;
+}
+
+.delay-200 {
+  animation-delay: 200ms !important;
+}
+
+.delay-300 {
+  animation-delay: 300ms !important;
+}
+
+.delay-400 {
+  animation-delay: 400ms !important;
+}
+
+.delay-500 {
+  animation-delay: 500ms !important;
+}
+
+.delay-600 {
+  animation-delay: 600ms !important;
+}
+
+.delay-700 {
+  animation-delay: 700ms !important;
+}
+
+.delay-800 {
+  animation-delay: 800ms !important;
+}
+
+// Option Chain Real-time LTP flash effects
+.table td.flash-up {
+  background-color: rgba(12, 169, 117, 0.3) !important;
+}
+
+.table td.flash-down {
+  background-color: rgba(239, 83, 80, 0.3) !important;
+}
+
+// Option Chain border definitions
+.option-chain-table {
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  border: none !important;
+  width: max-content !important;
+  min-width: 100% !important;
+}
+
+.table.option-chain-table {
+
+  th,
+  td {
+    border-top: none !important;
+    border-left: none !important;
+    border-right: 1px solid var(--border) !important;
+    border-bottom: 1px solid var(--border) !important;
+    background-clip: padding-box !important;
+  }
+
+  // Prevent double outer borders and spacing gaps at edges
+  tr>*:last-child {
+    border-right: none !important;
+  }
+
+  tr:last-child>td {
+    border-bottom: none !important;
+  }
+
+  th.drag-over-left {
+    border-left: 2.5px solid var(--primary) !important;
+  }
+
+  th.drag-over-right {
+    border-right: 2.5px solid var(--primary) !important;
+  }
+}
+
+// Option Chain ITM and ATM background overrides
+.theme-light {
+
+  .option-chain-table td.bg-call-itm,
+  .option-chain-table td.bg-put-itm {
+    background-color: #fff9e6 !important;
+  }
+
+  .option-chain-table td.bg-atm {
+    background-color: #e0f2f1 !important; // Premium mint-teal ATM highlight
+  }
+
+  .option-chain-table td.bg-strike-atm {
+    background-color: #b2dfdb !important; // Stronger mint-teal ATM Strike accent
+  }
+}
+
+.theme-dark,
+.theme-teal,
+body.theme-dark {
+
+  .option-chain-table td.bg-call-itm,
+  .option-chain-table td.bg-put-itm {
+    background-color: #242211 !important;
+  }
+
+  .option-chain-table td.bg-atm {
+    background-color: #004d40 !important; // Premium dark teal ATM highlight
+  }
+
+  .option-chain-table td.bg-strike-atm {
+    background-color: #00695c !important; // Stronger dark teal ATM Strike accent
+  }
+}
+
+// Option Analytics Page
+@import 'option_analytics';

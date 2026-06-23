@@ -4,7 +4,7 @@
  * 
  * @returns {boolean} True if market is currently open, false otherwise.
  */
-export function isIndianMarketOpen() {
+export function isIndianMarketOpen(symbol = '') {
   const now = new Date();
 
   try {
@@ -30,8 +30,16 @@ export function isIndianMarketOpen() {
       return false;
     }
 
-    // Trading hours: 9:15 AM to 3:30 PM (555 to 930 minutes since midnight)
     const minutesSinceMidnight = hour * 60 + minute;
+    const symUpper = (symbol || '').toUpperCase();
+    const isMcx = symUpper.includes('CRUDEOIL') || symUpper.includes('GOLD') || symUpper.includes('MCX');
+
+    if (isMcx) {
+      // MCX Trading hours: 9:00 AM to 11:55 PM (540 to 1435 minutes since midnight)
+      return minutesSinceMidnight >= 540 && minutesSinceMidnight <= 1435;
+    }
+
+    // Trading hours: 9:15 AM to 3:30 PM (555 to 930 minutes since midnight)
     const startMinutes = 9 * 60 + 15; // 9:15 AM
     const endMinutes = 15 * 60 + 30;  // 3:30 PM
 
@@ -44,17 +52,25 @@ export function isIndianMarketOpen() {
     const hour = now.getHours();
     const minute = now.getMinutes();
     const minutes = hour * 60 + minute;
+    
+    const symUpper = (symbol || '').toUpperCase();
+    const isMcx = symUpper.includes('CRUDEOIL') || symUpper.includes('GOLD') || symUpper.includes('MCX');
+    if (isMcx) {
+      return minutes >= 540 && minutes <= 1435;
+    }
     return minutes >= 555 && minutes <= 930;
   }
 }
 
 export const CLOSING_INDEX_VALUES = {
-  SENSEX: { ltp: 75867.80, high: 76100.00, low: 75600.00 },
-  NIFTY: { ltp: 23907.15, high: 24000.00, low: 23800.00 },
-  BANKNIFTY: { ltp: 54853.85, high: 55100.00, low: 54600.00 },
-  FINNIFTY: { ltp: 25788.30, high: 25950.00, low: 25600.00 },
-  MIDCPNIFTY: { ltp: 14705.95, high: 14760.35, low: 14651.20 },
-  BANKEX: { ltp: 62096.22, high: 62400.00, low: 61800.00 }
+  SENSEX: { ltp: 82500.00, high: 82800.00, low: 82200.00 },
+  NIFTY: { ltp: 25200.00, high: 25350.00, low: 25050.00 },
+  BANKNIFTY: { ltp: 55500.00, high: 55800.00, low: 55200.00 },
+  FINNIFTY: { ltp: 26500.00, high: 26700.00, low: 26300.00 },
+  MIDCPNIFTY: { ltp: 14800.00, high: 14900.00, low: 14700.00 },
+  BANKEX: { ltp: 63000.00, high: 63300.00, low: 62700.00 },
+  CRUDEOIL: { ltp: 7600.00, high: 7650.00, low: 7550.00 },
+  GOLD: { ltp: 140000.00, high: 140500.00, low: 139500.00 }
 };
 
 export function getClosingTimeValues(symbol) {
@@ -67,7 +83,7 @@ export function getClosingTimeValues(symbol) {
     }
   }
   // Default fallback if not matched
-  return { ltp: 22482.15, high: 22540.00, low: 22380.00 };
+  return { ltp: 25200.00, high: 25350.00, low: 25050.00 };
 }
 
 export function getClosingOptionLtp(symbol, strikeName) {
@@ -195,7 +211,11 @@ export function getClosingStrikesList(symbol, isCall, customLtp = null) {
 
   let step = 100;
   const symUpper = symbol ? symbol.toUpperCase() : '';
-  if (symUpper.includes('NIFTY') && !symUpper.includes('BANK')) {
+  if (symUpper.includes('CRUDEOIL')) {
+    step = 100;
+  } else if (symUpper.includes('GOLD')) {
+    step = 500;
+  } else if (symUpper.includes('NIFTY') && !symUpper.includes('BANK')) {
     step = 50;
   } else if (symUpper.includes('MIDCPNIFTY')) {
     step = 25;

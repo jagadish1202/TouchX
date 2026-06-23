@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import faviconImg from '../../assets/images/logo_icon1.png';
 
 function TerminalHeader({
@@ -6,8 +7,12 @@ function TerminalHeader({
   toggleTheme = () => { },
   brokers = [],
   selectedBrokerId = '',
-  onSelectBroker = () => {}
+  onSelectBroker = () => { },
+  latencyStats = { processTime: 0, transitTime: 0, renderTime: 0, totalTime: 0, providerToBackend: 0, backendProcessing: 0, backendToFrontend: 0, frontendRender: 0 },
+  feedStatus = 'POLLING_MODE',
+  isPaper = false
 }) {
+  const navigate = useNavigate();
   const [headerCollapsed, setHeaderCollapsed] = useState(false);
   const [hideTimer, setHideTimer] = useState(null);
   // Helper to format date and time as DD-MM-YYYY / HH:MM:SS
@@ -65,26 +70,94 @@ function TerminalHeader({
         <div className="logo">
           <img src={faviconImg} alt="TouchX" />
         </div>
-        <div className="title">Trade Window</div>
+        {(feedStatus === 'LIVE' || feedStatus === 'MARKET_CLOSED') && (
+          <div
+            className="feed-status-badge"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '11px',
+              fontWeight: 'bold',
+              letterSpacing: '0.4px',
+              userSelect: 'none',
+              color: feedStatus === 'LIVE' ? 'var(--green)' : 'var(--red)',
+              transition: 'all 0.3s ease'
+            }}
+          >
+            <span
+              className="status-dot"
+              style={{
+                width: '7.5px',
+                height: '7.5px',
+                borderRadius: '50%',
+                backgroundColor: feedStatus === 'LIVE' ? 'var(--green)' : 'var(--red)',
+                boxShadow: feedStatus === 'LIVE' ? '0 0 8px var(--green)' : '0 0 8px var(--red)',
+                transition: 'all 0.3s ease'
+              }}
+            />
+            <span>{feedStatus === 'LIVE' ? 'LIVE' : 'CLOSED'}</span>
+          </div>
+        )}
+        {isPaper && (
+          <div
+            className="paper-mode-badge animate__animated animate__pulse animate__infinite"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '11px',
+              fontWeight: 'bold',
+              letterSpacing: '0.4px',
+              userSelect: 'none',
+              color: 'var(--red)',
+              border: '1px solid rgba(220, 38, 38, 0.4)',
+              borderRadius: '4px',
+              padding: '2px 8px',
+              backgroundColor: 'rgba(220, 38, 38, 0.08)',
+              marginLeft: '8px',
+              boxShadow: '0 0 6px rgba(220, 38, 38, 0.15)'
+            }}
+          >
+            <i className="fa-solid fa-graduation-cap" />
+            <span>PAPER ACTIVE</span>
+          </div>
+        )}
       </div>
 
       {/* BROKER DISPLAY BOX - Placed on the left side next to logo-box */}
       <section className="broker-box">
         <div className="broker-inner" style={{ paddingRight: brokers.length > 0 ? '24px' : '10px', position: 'relative', display: 'flex', alignItems: 'center', gap: '10px', border: 'none' }}>
-          <span 
-            className="status-indicator" 
+          <span
+            className="status-indicator"
             style={{
               width: '8px',
               height: '8px',
               borderRadius: '50%',
-              backgroundColor: selectedBroker?.status === 'active' ? 'var(--green)' : '#94a3b8',
-              boxShadow: selectedBroker?.status === 'active' ? '0 0 8px var(--green)' : 'none',
+              backgroundColor: selectedBroker?.status === 'active' ? 'var(--green)' : 'var(--red)',
+              boxShadow: selectedBroker?.status === 'active' ? '0 0 8px var(--green)' : '0 0 8px var(--red)',
               transition: 'all 0.3s ease'
             }}
           />
           <span className="broker-label" style={{ userSelect: 'none' }}>Broker :</span>
           {brokers.length === 0 ? (
-            <span className="broker-name" style={{ color: 'var(--text-muted)', fontSize: '14.5px' }}>NONE</span>
+            <span
+              className="broker-name"
+              onClick={() => navigate('/dashboard')}
+              style={{
+                color: 'var(--text)',
+                fontSize: '13.5px',
+                fontWeight: 'bold',
+                textTransform: 'uppercase',
+                cursor: 'pointer',
+                textDecoration: 'underline',
+                transition: 'all 0.2s ease',
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--primary-dark)'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--primary)'; }}
+            >
+              CONNECT
+            </span>
           ) : (
             <select
               value={selectedBrokerId}
@@ -95,6 +168,7 @@ function TerminalHeader({
                 border: 'none',
                 color: 'var(--text)',
                 fontSize: '14.5px',
+                fontWeight: 'bold',
                 outline: 'none',
                 cursor: 'pointer',
                 paddingRight: '6px',
@@ -105,12 +179,13 @@ function TerminalHeader({
               }}
             >
               {brokers.map((b) => (
-                <option 
-                  key={b.id} 
+                <option
+                  key={b.id}
                   value={b.id}
                   style={{
                     backgroundColor: 'var(--bg-panel)',
-                    color: 'var(--text)'
+                    color: 'var(--text)',
+                    fontWeight: 'bold'
                   }}
                 >
                   {b.brokerName} ({b.clientId})
@@ -134,35 +209,117 @@ function TerminalHeader({
         className="center-info"
         onMouseEnter={cancelHideTimer}
         onMouseLeave={() => startHideTimer(2000)}
-        style={{border: 'none'}}
+        style={{ border: 'none', display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: '12px' }}
       >
-        <div id="clock">{currentTime}</div>
+        <div id="clock">
+          <span className="header-date">{currentTime.split(' / ')[0]} / </span>
+          {renderRollingTime(currentTime.split(' / ')[1])}
+        </div>
+        {/* {latencyStats && latencyStats.totalTime > 0 && (
+          <>
+            <span style={{ color: 'var(--text-muted)', opacity: 0.3, userSelect: 'none', fontSize: '12px' }}>|</span>
+            <div
+              className="latency-telemetry"
+              style={{
+                fontSize: '10px',
+                color: 'var(--text-medium)',
+                opacity: 0.85,
+                display: 'flex',
+                gap: '7px',
+                fontFamily: 'monospace',
+                letterSpacing: '0.2px',
+                userSelect: 'none',
+                alignItems: 'center'
+              }}
+            >
+              {latencyStats.providerToBackend > 0 && (
+                <span title="Provider → Backend delay">
+                  <span style={{ color: '#f59e0b' }}>●</span> Provider→Backend: {latencyStats.providerToBackend}ms
+                </span>
+              )}
+              <span title="Backend processing delay">
+                <span style={{ color: '#3b82f6' }}>●</span> Server: {latencyStats.backendProcessing}ms
+              </span>
+              <span title="Backend → Frontend network delay">
+                <span style={{ color: '#8b5cf6' }}>●</span> Network: {latencyStats.backendToFrontend}ms
+              </span>
+              <span title="Frontend render delay">
+                <span style={{ color: '#10b981' }}>●</span> Render: {latencyStats.frontendRender}ms
+              </span>
+              <span style={{ fontWeight: 'bold', color: latencyStats.totalTime < 100 ? 'var(--green)' : latencyStats.totalTime < 300 ? '#f59e0b' : '#ef4444' }} title="Total end-to-end latency">
+                Total: {latencyStats.totalTime}ms
+              </span>
+            </div>
+          </>
+        )} */}
       </div>
 
-      <div 
-        id="themeToggle" 
-        className="pill" 
-        onClick={toggleTheme} 
+      <div
+        id="themeToggle"
+        className="pill"
+        onClick={toggleTheme}
         style={{ cursor: 'pointer', border: 'none' }}
         title={`Switch to ${theme === 'dark' ? 'Light' : theme === 'light' ? 'Teal' : 'Dark'} Theme`}
       >
-        <i className={`fa-solid ${theme === 'dark' ? 'fa-sun' : theme === 'light' ? 'fa-eye' : 'fa-moon'}`}></i>
+        <i className={theme === 'dark' ? 'bi bi-sun' : `fa-solid ${theme === 'light' ? 'fa-eye' : 'fa-moon'}`}></i>
       </div>
 
-      <div className="algo-touch" id="algoTouch" style={{border: 'none'}}>
-        <label className="algo-touch-wrapper" htmlFor="algoTouchCheckbox">
-          <input
-            type="checkbox"
-            id="algoTouchCheckbox"
-            checked={algoTouch}
-            onChange={() => setAlgoTouch(!algoTouch)}
-            style={{ cursor: 'pointer'}}
-          />
-          <span className="algo-touch-label">Algo Touch</span>
-        </label>
+      <div
+        id="pageRefresh"
+        className="pill pill-refresh"
+        onClick={() => window.location.reload()}
+        style={{ cursor: 'pointer', border: 'none', fontSize: '13px' }}
+        title="Refresh Page"
+      >
+        <i className="fa-solid fa-arrows-rotate"></i>
       </div>
+
     </header>
   );
 }
 
 export default React.memo(TerminalHeader);
+
+// Sub-component for individual rolling digit
+const RollingDigit = React.memo(({ value }) => {
+  const digits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  return (
+    <span className="rolling-digit-container">
+      <span
+        className="rolling-digit-strip"
+        style={{ transform: `translateY(-${value * 10}%)` }}
+      >
+        {digits.map((d) => (
+          <span key={d} className="rolling-digit-val">
+            {d}
+          </span>
+        ))}
+      </span>
+    </span>
+  );
+});
+
+RollingDigit.displayName = 'RollingDigit';
+
+// Helper function to render time string with rolling digits
+const renderRollingTime = (timeString) => {
+  if (!timeString) return null;
+  return (
+    <span className="header-time-rolling">
+      {timeString.split('').map((char, index) => {
+        if (char === ':') {
+          return (
+            <span key={index} className="rolling-colon">
+              :
+            </span>
+          );
+        }
+        const digit = parseInt(char, 10);
+        if (isNaN(digit)) {
+          return <span key={index}>{char}</span>;
+        }
+        return <RollingDigit key={index} value={digit} />;
+      })}
+    </span>
+  );
+};

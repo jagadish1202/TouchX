@@ -1,0 +1,5 @@
+Testing url: https://api-t1.fyers.in/data/options-chain-v3?symbol=NSE:NIFTY50-INDEX&strikecount=1
+Broker Key: FJ718MNS7F...
+Format: Bearer Token -> Status: 401, Body: {"message":"Please provide valid token","code":-15,"s":"error"}
+Format: ApiKey Prefix -> Status: 200, Body: {"code":200,"data":{"callOi":114799685,"expiryData":[{"date":"07-07-2026","expiry":"1783418400","expiry_flag":"W"},{"date":"14-07-2026","expiry":"1784023200","expiry_flag":"W"},{"date":"21-07-2026","e
+Format: Raw Token -> Status: 200, Body: {"code":200,"data":{"callOi":114799685,"expiryData":[{"date":"07-07-2026","expiry":"1783418400","expiry_flag":"W"},{"date":"14-07-2026","expiry":"1784023200","expiry_flag":"W"},{"date":"21-07-2026","e

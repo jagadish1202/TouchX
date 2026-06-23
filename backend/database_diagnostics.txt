@@ -1,0 +1,24 @@
+Total instruments in DB: 31302
+Exchanges in DB: ['BSE', 'MCX', 'NSE']
+SENSEX rows count: 10
+  SecID: 1100130, Exch: BSE, TradingSymbol: SENSEX-Dec2027-68000-PE, SymbolName: SENSEX, Expiry: 2027-12-30
+  SecID: 1100263, Exch: BSE, TradingSymbol: SENSEX-Jun2026-66100-CE, SymbolName: SENSEX, Expiry: 2026-06-25
+  SecID: 1100286, Exch: BSE, TradingSymbol: SENSEX-Jun2030-68000-CE, SymbolName: SENSEX, Expiry: 2030-06-27
+  SecID: 1100325, Exch: BSE, TradingSymbol: SENSEX-Jun2026-66400-PE, SymbolName: SENSEX, Expiry: 2026-06-25
+  SecID: 1100386, Exch: BSE, TradingSymbol: SENSEX-Jun2026-66300-CE, SymbolName: SENSEX, Expiry: 2026-06-25
+  SecID: 1100468, Exch: BSE, TradingSymbol: SENSEX-Jun2028-68000-PE, SymbolName: SENSEX, Expiry: 2028-06-29
+  SecID: 1100470, Exch: BSE, TradingSymbol: SENSEX-Sep2026-68000-CE, SymbolName: SENSEX, Expiry: 2026-09-24
+  SecID: 1100477, Exch: BSE, TradingSymbol: SENSEX-Dec2028-68000-PE, SymbolName: SENSEX, Expiry: 2028-12-28
+  SecID: 1100533, Exch: BSE, TradingSymbol: SENSEX-Jun2026-66500-CE, SymbolName: SENSEX, Expiry: 2026-06-25
+  SecID: 1100726, Exch: BSE, TradingSymbol: SENSEX-Jun2026-66100-PE, SymbolName: SENSEX, Expiry: 2026-06-25
+NIFTY rows count: 10
+  SecID: 35327, Exch: NSE, TradingSymbol: MIDCPNIFTY-Aug2026-10100-PE, SymbolName: MIDCPNIFTY, Expiry: 2026-08-25
+  SecID: 35336, Exch: NSE, TradingSymbol: MIDCPNIFTY-Aug2026-12225-CE, SymbolName: MIDCPNIFTY, Expiry: 2026-08-25
+  SecID: 35337, Exch: NSE, TradingSymbol: MIDCPNIFTY-Aug2026-12225-PE, SymbolName: MIDCPNIFTY, Expiry: 2026-08-25
+  SecID: 35346, Exch: NSE, TradingSymbol: NIFTY-Dec2027-30000-CE, SymbolName: NIFTY, Expiry: 2027-12-28
+  SecID: 35347, Exch: NSE, TradingSymbol: NIFTY-Dec2027-30000-PE, SymbolName: NIFTY, Expiry: 2027-12-28
+  SecID: 35350, Exch: NSE, TradingSymbol: FINNIFTY-Jul2026-16500-CE, SymbolName: FINNIFTY, Expiry: 2026-07-28
+  SecID: 35351, Exch: NSE, TradingSymbol: FINNIFTY-Jul2026-16500-PE, SymbolName: FINNIFTY, Expiry: 2026-07-28
+  SecID: 35352, Exch: NSE, TradingSymbol: NIFTY-Jun2028-30000-CE, SymbolName: NIFTY, Expiry: 2028-06-27
+  SecID: 35353, Exch: NSE, TradingSymbol: NIFTY-Jun2028-30000-PE, SymbolName: NIFTY, Expiry: 2028-06-27
+  SecID: 35362, Exch: NSE, TradingSymbol: MIDCPNIFTY-Aug2026-12250-CE, SymbolName: MIDCPNIFTY, Expiry: 2026-08-25

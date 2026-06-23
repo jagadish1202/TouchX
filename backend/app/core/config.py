@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "supersecretdevelopmentkeythatsshouldbechangedinproduction1234!"
     REFRESH_SECRET_KEY: str = "supersecretrefreshkeythatsshouldbechangedinproduction1234!"
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     
     # AES Cryptographic envelope key (must be exactly 32 bytes when decoded / hex)
@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     # Connection Properties
     DATABASE_URL: str
     REDIS_URL: str = "redis://localhost:6379/0"
+    KAFKA_BROKER_URL: Optional[str] = "localhost:9092"
     
     # Stock Broker API Credentials
     ZERODHA_API_KEY: Optional[str] = None
@@ -45,6 +46,25 @@ class Settings(BaseSettings):
     
     DHAN_API_KEY: Optional[str] = None
     DHAN_API_SECRET: Optional[str] = None
+    PREFER_IPV4_BROKERS: bool = True
+
+    # AWS & CloudWatch Configuration
+    AWS_ACCESS_KEY_ID: Optional[str] = None
+    AWS_SECRET_ACCESS_KEY: Optional[str] = None
+    AWS_REGION_NAME: Optional[str] = "ap-south-1"
+    ENABLE_CLOUDWATCH: bool = False
+    CLOUDWATCH_LOG_GROUP: str = "TouchX-Backend-Logs"
+    CLOUDWATCH_LOG_STREAM: str = "TouchX-App"
+    CLOUDWATCH_METRIC_NAMESPACE: str = "TouchX"
+    ENABLE_PROMETHEUS: bool = False
+
+    # SMTP Configuration for alerts
+    SMTP_HOST: Optional[str] = None
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: Optional[str] = None
+    SMTP_PASSWORD: Optional[str] = None
+    SMTP_FROM: Optional[str] = None
+    SMTP_TO: Optional[str] = None
 
     model_config = SettingsConfigDict(
         env_file=".env",
